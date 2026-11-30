@@ -320,7 +320,7 @@ enum TunnelKeychain {
     private static func shared(_ account: String) -> Kept {
         guard let task = SecTaskCreateFromSelf(nil),
               let groups = SecTaskCopyValueForEntitlement(task, "keychain-access-groups" as CFString, nil) as? [String],
-              let group = groups.first(where: { $0.hasSuffix(".org.purplenoodlesoop.island.shared") })
+              let group = groups.first(where: { $0.hasSuffix(".shared") })
         else {
             return .unreadable
         }

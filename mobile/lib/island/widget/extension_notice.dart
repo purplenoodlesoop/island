@@ -1,5 +1,6 @@
 import "package:flutter_caffeine/flutter_caffeine.dart";
 import "package:island/app/details.dart";
+import "package:island/app/name.dart";
 import "package:island/follow/follower.dart";
 import "package:island/island/model/status.dart";
 import "package:island/island/store/extension.dart";
@@ -25,20 +26,21 @@ extension ExtensionWords on ExtensionState {
   ExtensionWording get words => switch (phase) {
     ExtensionPhase.approval => (
       label: "Waiting",
-      headline: "Allow island in System Settings",
+      headline: "Allow $appName in System Settings",
       body:
-          "macOS asks once before island adds its network extension. Open "
-          "System Settings, allow island there, and island goes on by itself.",
+          "macOS asks once before $appName adds its network extension. Open "
+          "System Settings, allow $appName there, and $appName goes on by "
+          "itself.",
     ),
     ExtensionPhase.activating => (
       label: "One moment",
-      headline: "Adding island's network extension",
+      headline: "Adding $appName's network extension",
       body: null,
     ),
     ExtensionPhase.failed => (
       label: "Off",
-      headline: "island's network extension couldn't be added",
-      body: reason ?? "macOS did not add it. Turn island on to try again.",
+      headline: "$appName's network extension couldn't be added",
+      body: reason ?? "macOS did not add it. Turn $appName on to try again.",
     ),
     ExtensionPhase.idle ||
     ExtensionPhase.ready => (label: "", headline: "", body: null),

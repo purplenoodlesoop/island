@@ -3,6 +3,7 @@ import "dart:io";
 
 import "package:caffeine/caffeine.dart";
 import "package:flutter_foreground_task/flutter_foreground_task.dart";
+import "package:island/app/name.dart";
 import "package:island/follow/follower.dart";
 import "package:island/follow/keys.dart";
 import "package:island/follow/local.dart";
@@ -169,7 +170,7 @@ final following = Store<Status>.accum((ctx) {
       } else {
         await FlutterForegroundTask.startService(
           serviceId: 7400,
-          notificationTitle: "island",
+          notificationTitle: appName,
           notificationText: "Following home",
           callback: followTask,
         );

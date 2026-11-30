@@ -2,6 +2,7 @@ import "dart:math";
 
 import "package:caffeine/caffeine.dart";
 import "package:flutter_caffeine/flutter_caffeine.dart";
+import "package:island/app/name.dart";
 import "package:island/follow/follower.dart";
 import "package:island/island/model/status.dart";
 import "package:island/island/store/following.dart";
@@ -61,7 +62,7 @@ class _PowerSwitchState extends State<PowerSwitch>
     return Semantics(
       button: true,
       toggled: look != PowerLook.off,
-      label: "island",
+      label: appName,
       child: GestureDetector(
         onTap: tap,
         child: AnimatedContainer(

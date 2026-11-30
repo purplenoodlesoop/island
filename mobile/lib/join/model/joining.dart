@@ -1,4 +1,5 @@
 import "package:freezed_annotation/freezed_annotation.dart";
+import "package:island/app/name.dart";
 import "package:island/join/model/invitation.dart";
 
 part "joining.freezed.dart";
@@ -21,8 +22,8 @@ final class JoinRefused implements Exception {
       "invite instead.";
 
   static const older =
-      "This code comes from an older island app. Update the app that made it "
-      "and make a new code.";
+      "This code comes from an older $appName app. Update the app that made "
+      "it and make a new code.";
 
   static const another =
       "This invite is for another island than the one this app was built for.";

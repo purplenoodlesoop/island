@@ -111,7 +111,7 @@
 		33E5194F232828860026EE4D /* AppInfo.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = AppInfo.xcconfig; sourceTree = "<group>"; };
 		65FF3D7CE1AA61034F23CD08 /* NetworkExtension.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = NetworkExtension.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.0.sdk/System/Library/Frameworks/NetworkExtension.framework; sourceTree = DEVELOPER_DIR; };
 		66D50039DC992230BD6AD3A9 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		6DFA8ED79B9DBBA45FD5F36D /* org.purplenoodlesoop.island.tunnel.system.systemextension */ = {isa = PBXFileReference; explicitFileType = "wrapper.system-extension"; includeInIndex = 0; path = org.purplenoodlesoop.island.tunnel.system.systemextension; sourceTree = BUILT_PRODUCTS_DIR; };
+		6DFA8ED79B9DBBA45FD5F36D /* org.purplenoodlesoop.island.tunnel.system.systemextension */ = {isa = PBXFileReference; explicitFileType = "wrapper.system-extension"; includeInIndex = 0; path = "$(ISLAND_APP_ID).tunnel.system.systemextension"; sourceTree = BUILT_PRODUCTS_DIR; };
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
 		82959BD0D08D436238633017 /* IslandTunnel.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = IslandTunnel.entitlements; sourceTree = "<group>"; };
@@ -829,7 +829,7 @@
 				INFOPLIST_FILE = IslandTunnel/Info.plist;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
-				PRODUCT_BUNDLE_IDENTIFIER = org.purplenoodlesoop.island.tunnel.system;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ISLAND_APP_ID).tunnel.system";
 				PRODUCT_MODULE_NAME = IslandTunnel;
 				PRODUCT_NAME = "$(PRODUCT_BUNDLE_IDENTIFIER)";
 				SDKROOT = macosx;
@@ -851,7 +851,7 @@
 				INFOPLIST_FILE = IslandTunnel/Info.plist;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
-				PRODUCT_BUNDLE_IDENTIFIER = org.purplenoodlesoop.island.tunnel.system;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ISLAND_APP_ID).tunnel.system";
 				PRODUCT_MODULE_NAME = IslandTunnel;
 				PRODUCT_NAME = "$(PRODUCT_BUNDLE_IDENTIFIER)";
 				SDKROOT = macosx;
@@ -920,7 +920,7 @@
 				INFOPLIST_FILE = IslandTunnel/Info.plist;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
-				PRODUCT_BUNDLE_IDENTIFIER = org.purplenoodlesoop.island.tunnel.system;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ISLAND_APP_ID).tunnel.system";
 				PRODUCT_MODULE_NAME = IslandTunnel;
 				PRODUCT_NAME = "$(PRODUCT_BUNDLE_IDENTIFIER)";
 				SDKROOT = macosx;

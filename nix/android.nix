@@ -34,11 +34,18 @@ let
     }).androidsdk;
 
   sdk = "${androidSdk}/libexec/android-sdk";
+
+  # ISLAND_APP_ID reaches the evaluation only with --impure; the APK and its
+  # libwg-go must agree on it, since libwg-go keeps its sockets in the app's
+  # data directory.
+  given = builtins.getEnv "ISLAND_APP_ID";
+  appId = if given != "" then given else "org.purplenoodlesoop.island";
+
   jdk = pkgs.jdk17;
 
   libwgGo = pkgs.callPackage ./libwg-go.nix {
     ndk = "${sdk}/ndk/${ndkVersion}";
-    packageName = "org.purplenoodlesoop.island";
+    packageName = appId;
     minSdk = 26;
   };
 
@@ -57,6 +64,10 @@ in
       export ANDROID_SDK_ROOT="$ANDROID_HOME"
       export JAVA_HOME='${jdk}'
       export ISLAND_LIBWG_GO='${libwgGo}'
+      if [ "''${ISLAND_APP_ID:-org.purplenoodlesoop.island}" != '${appId}' ]; then
+        echo "ISLAND_APP_ID is ''${ISLAND_APP_ID:-unset} but this evaluation built libwg-go for ${appId}: run with nix run --impure." >&2
+        exit 1
+      fi
       GRADLE_USER_HOME="''${XDG_CACHE_HOME:-$HOME/.cache}/island/gradle"
       export GRADLE_USER_HOME
       mkdir -p "$GRADLE_USER_HOME"
@@ -79,7 +90,8 @@ in
       fi
 
       cd mobile
-      ${pkgs.flutter}/bin/flutter build apk --release --split-per-abi --target-platform android-arm64
+      ${pkgs.flutter}/bin/flutter build apk --release --split-per-abi --target-platform android-arm64 \
+        --dart-define=ISLAND_APP_NAME="''${ISLAND_APP_NAME:-island}"
 
       apk="$PWD/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
       test -f "$apk"

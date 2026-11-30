@@ -10,6 +10,13 @@ let
   given = builtins.getEnv "ISLAND_DEPLOYMENT";
   deployment = lib.optionalString (given != "") "cp ${/. + given} assets/deployment.json";
 
+  # The app's identity; like ISLAND_DEPLOYMENT, these reach the build only with --impure.
+  givenId = builtins.getEnv "ISLAND_APP_ID";
+  givenName = builtins.getEnv "ISLAND_APP_NAME";
+  appId = if givenId != "" then givenId else "org.purplenoodlesoop.island";
+  appName = if givenName != "" then givenName else "island";
+  defines = pkgs.writeText "island-defines.json" (builtins.toJSON { ISLAND_APP_NAME = appName; });
+
   source = toSource {
     root = ../mobile;
     fileset = unions [
@@ -31,16 +38,25 @@ let
     version = "0.1.0";
     src = source;
     pubspecLock = lib.importJSON ../mobile/pubspec.lock.json;
+    flutterBuildFlags = [ "--dart-define-from-file=${defines}" ];
     buildInputs = [ pkgs.libsecret ] ++ scannerLibraries;
     postPatch = ''
       mkdir -p lib/gen assets
       cp -r ${config.flake.packages.proto-dart}/. lib/gen/
       chmod -R u+w lib/gen
       ${deployment}
+      substituteInPlace linux/CMakeLists.txt \
+        --replace-fail 'set(APPLICATION_ID "org.purplenoodlesoop.island")' ${lib.escapeShellArg ''set(APPLICATION_ID "${appId}")''}
+      substituteInPlace linux/runner/my_application.cc \
+        --replace-fail 'gtk_window_set_title(window, "island")' ${lib.escapeShellArg ''gtk_window_set_title(window, "${appName}")''}
+      substituteInPlace linux/island.desktop \
+        --replace-fail Name=island ${lib.escapeShellArg "Name=${appName}"} \
+        --replace-fail org.purplenoodlesoop.island ${lib.escapeShellArg appId}
     '';
     postInstall = ''
-      install -Dm644 linux/island.png "$out/share/icons/hicolor/256x256/apps/org.purplenoodlesoop.island.png"
+      install -Dm644 linux/island.png "$out/share/icons/hicolor/256x256/apps/${appId}.png"
     '';
+    passthru = { inherit appId appName; };
     meta.mainProgram = "island";
   };
 
@@ -119,12 +135,18 @@ in
     body = ''
       set -euo pipefail
       cd "$(${pkgs.git}/bin/git rev-parse --show-toplevel)"
+      impure=()
       if [ -s mobile/assets/deployment.json ]; then
-        built=$(ISLAND_DEPLOYMENT="$PWD/mobile/assets/deployment.json" nix build --impure --no-link --print-out-paths .#linux-app-bundle)
+        export ISLAND_DEPLOYMENT="$PWD/mobile/assets/deployment.json"
+        impure=(--impure)
       else
         echo "No mobile/assets/deployment.json: building the public app, which joins from an invitation." >&2
-        built=$(nix build --no-link --print-out-paths .#linux-app-bundle)
+        unset ISLAND_DEPLOYMENT
       fi
+      if [ -n "''${ISLAND_APP_ID:-}''${ISLAND_APP_NAME:-}" ]; then
+        impure=(--impure)
+      fi
+      built=$(nix build "''${impure[@]}" --no-link --print-out-paths .#linux-app-bundle)
       mkdir -p mobile/build/linux
       install -m 755 "$built/bin/island-linux" mobile/build/linux/island-linux-${pkgs.stdenv.hostPlatform.system}
       printf '%s\n' "$PWD/mobile/build/linux/island-linux-${pkgs.stdenv.hostPlatform.system}"

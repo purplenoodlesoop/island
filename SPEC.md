@@ -616,7 +616,8 @@ Pure core first, tested on its own:
     `VpnService`, in Kotlin.
   - macOS: WireGuardKit in a Network Extension packet tunnel, in Swift,
     shipped as a system extension inside the app
-    (`org.purplenoodlesoop.island.tunnel.system`). The app activates it with
+    (the app's identifier with `.tunnel.system`, by default
+    `org.purplenoodlesoop.island.tunnel.system`). The app activates it with
     `OSSystemExtensionRequest` and shows each step: waiting for the owner's
     approval (with a button to System Settings), activating, or failed with
     the reason. The extension runs as root, so the app hands it the

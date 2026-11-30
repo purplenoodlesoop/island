@@ -1,6 +1,7 @@
 set -euo pipefail
 
-tunnel_id=org.purplenoodlesoop.island.tunnel.system
+tunnel_id=${ISLAND_APP_ID:-org.purplenoodlesoop.island}.tunnel.system
+name=${ISLAND_APP_NAME:-island}
 team="${ISLAND_DEVELOPMENT_TEAM:?macos-release signs with your Apple developer team: set ISLAND_DEVELOPMENT_TEAM}"
 
 options() {
@@ -54,7 +55,7 @@ package() {
   mkdir -p "$work/disk"
   notarize "$archive" "$work"
   local apps=("$work"/notarized/*.app)
-  local app="$work/disk/island.app"
+  local app="$work/disk/$name.app"
   /usr/bin/ditto "${apps[0]}" "$app"
   if [ ! -d "$app/Contents/Library/SystemExtensions/$tunnel_id.systemextension" ]; then
     printf '%s\n' "macos-release: the app has no $tunnel_id.systemextension" >&2
@@ -64,7 +65,7 @@ package() {
   /usr/sbin/spctl --assess --type execute --verbose=2 "$app"
   ln -s /Applications "$work/disk/Applications"
   rm -f "$out"
-  /usr/bin/hdiutil create -volname island -srcfolder "$work/disk" -fs HFS+ -format UDZO -ov "$out" >/dev/null
+  /usr/bin/hdiutil create -volname "$name" -srcfolder "$work/disk" -fs HFS+ -format UDZO -ov "$out" >/dev/null
   printf '%s\n' "$out"
 }
 

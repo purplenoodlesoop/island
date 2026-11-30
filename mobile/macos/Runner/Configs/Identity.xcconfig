@@ -1,0 +1,13 @@
+// The app's identity, shared by the app and its network extension. The build
+// tasks write ISLAND_APP_ID and ISLAND_APP_NAME into
+// Flutter/ephemeral/Identity.xcconfig, which overrides these defaults; Xcode
+// names the embedded extension from the configuration files only, never from
+// settings given to xcodebuild.
+
+// The app's bundle identifier; the extension's is this with .tunnel.system.
+ISLAND_APP_ID = org.purplenoodlesoop.island
+
+// The name the app goes by in Finder, the menu bar and the VPN settings.
+ISLAND_APP_NAME = island
+
+#include? "../../Flutter/ephemeral/Identity.xcconfig"

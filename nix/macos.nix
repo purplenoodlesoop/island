@@ -45,7 +45,10 @@ let
 
     cd mobile
     export PATH=${pkgs.go}/bin:${pkgs.gnupatch}/bin:${pkgs.rsync}/bin:${pkgs.gnumake}/bin:$PATH
-    ${pkgs.flutter}/bin/flutter build macos --config-only --release --build-number="$(date +%s)"
+    ${pkgs.flutter}/bin/flutter build macos --config-only --release --build-number="$(date +%s)" \
+      --dart-define=ISLAND_APP_NAME="''${ISLAND_APP_NAME:-island}"
+    printf '%s\n' "ISLAND_APP_ID = ''${ISLAND_APP_ID:-org.purplenoodlesoop.island}" "ISLAND_APP_NAME = ''${ISLAND_APP_NAME:-island}" \
+      > macos/Flutter/ephemeral/Identity.xcconfig
     products="$PWD/build/macos/Build/Products/Release"
     rm -rf "$products"/*.app
   '';

@@ -4,6 +4,7 @@ import "dart:typed_data";
 
 import "package:caffeine/caffeine.dart";
 import "package:grpc/grpc.dart";
+import "package:island/app/name.dart";
 import "package:island/follow/follower.dart";
 import "package:island/island/edge.dart";
 import "package:island/island/model/held.dart";
@@ -53,7 +54,7 @@ final joining = Store<Joining>.accum((ctx) {
         if (!await device.prepare()) {
           yield Joining.failed(
             Platform.isMacOS
-                ? "macOS didn't add island's network extension. Try again."
+                ? "macOS didn't add $appName's network extension. Try again."
                 : "Android didn't allow the VPN. Try again to allow it.",
           );
           return;

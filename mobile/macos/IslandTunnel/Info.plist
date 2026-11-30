@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>island</string>
+	<string>$(ISLAND_APP_NAME)</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -25,7 +25,7 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026 the island contributors. MIT License.</string>
 	<key>NSSystemExtensionUsageDescription</key>
-	<string>island's network extension carries the encrypted tunnel to your other devices.</string>
+	<string>$(ISLAND_APP_NAME)'s network extension carries the encrypted tunnel to your other devices.</string>
 	<key>NetworkExtension</key>
 	<dict>
 		<key>NEMachServiceName</key>

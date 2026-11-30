@@ -33,9 +33,9 @@ tunneld | join | follow | roster | lock-keygen | --help)
 desktop)
   data=${XDG_DATA_HOME:-$HOME/.local/share}
   mkdir -p "$data/applications" "$data/icons/hicolor/256x256/apps"
-  cp "$directory/app/data/island.png" "$data/icons/hicolor/256x256/apps/org.purplenoodlesoop.island.png"
-  sed "s|^Exec=.*|Exec=\"$self\"|" "$directory/app/data/island.desktop" > "$data/applications/org.purplenoodlesoop.island.desktop"
-  printf '%s\n' "island is in the applications menu: $data/applications/org.purplenoodlesoop.island.desktop"
+  cp "$directory/app/data/island.png" "$data/icons/hicolor/256x256/apps/@appId@.png"
+  sed "s|^Exec=.*|Exec=\"$self\"|" "$directory/app/data/island.desktop" > "$data/applications/@appId@.desktop"
+  printf '%s\n' "@appName@ is in the applications menu: $data/applications/@appId@.desktop"
   exit 0
   ;;
 esac

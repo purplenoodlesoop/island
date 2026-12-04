@@ -1,36 +1,23 @@
-{-# LANGUAGE TemplateHaskell #-}
-
 module Island.Server.Coordinator
-  ( Edge (..)
-  , Capabilities (..)
-  , IslandServer (..)
-  , IslandClient (..)
-  , EnrolmentServer (..)
-  , EnrolmentClient (..)
-  , newEdge
-  , island
+  ( island
   , enrolment
-  , watchSightings
-  , reconcileEdge
   ) where
 
-import Control.Concurrent (threadDelay)
 import Control.Concurrent.STM
-import Control.Monad.Extra (forever, unless, when, whenMaybe)
-import Data.Foldable (find, fold, for_, traverse_)
+import Control.Monad.Extra (unless, when, whenMaybe)
+import Data.Foldable (find, fold, traverse_)
 import Data.Map.Strict qualified as Map
 import Data.ProtoLens (defMessage)
 import Data.ProtoLens.Labels ()
 import Data.Set qualified as Set
 import Island.Core.Authority (Caller (..), Need (..))
-import Island.Core.Dump (PeerState (..))
-import Island.Core.Hub (hubEndpoint, observe)
 import Island.Core.Invite (Invitation (..), open, pinIsFree, sweep)
 import Island.Server.Caller (addressOf, invitationAddress, isLimited, logged, loggedStream, replacedFor, require, standingOf)
 import Island.Server.Config (Coordinator (..), Machine (..))
-import Island.Server.Edge (Capabilities (..), Edge (..), newEdge, reconcileEdge)
+import Island.Server.Edge (Edge (..))
 import Island.Server.Enrol (enrolWith)
 import Island.Server.Env (Clock (..), Journal (..))
+import Island.Server.IslandService (EnrolmentServer (..), IslandServer (..))
 import Island.Server.Lockdown (dismissWith, historyWith, keepWith, membersWith, offerLockKeyWith, revokeWith, signWith)
 import Island.Server.Messages (hubMessage, neighboursMessage, peersMessage)
 import Island.Server.Random (Random (..))
@@ -39,13 +26,9 @@ import Island.Server.Roster (Verified (..), approvedKeys, lockdown)
 import Island.Server.Rotation (confirmWith, rotateWith)
 import Island.Server.Served (inviteText, networkWith, offerNetworkWith)
 import Island.Server.Store (Store (..), Stored (..))
-import Island.Server.Wg (Wg (..), describeWgError)
 import Lens.Family2 ((&), (.~), (^.))
 import Peculiar.Rpc qualified as Rpc
 import Proto.Island.V1.Island qualified as Wire
-
-Rpc.deriveService ''Wire.Island
-Rpc.deriveService ''Wire.Enrolment
 
 heartbeat :: Int
 heartbeat = 25_000_000
@@ -173,23 +156,3 @@ watchMembersWith edge context _ send = do
         loop next
   tell
   atomically observed >>= loop
-
-watchSightings :: Edge -> IO ()
-watchSightings edge = forever do
-  edge.wg.peers edge.config.interface >>= \case
-    Left failure -> edge.journal.write (describeWgError failure)
-    Right peers -> do
-      now <- edge.clock.now
-      changed <- atomically do
-        previous <- readTVar edge.sighting
-        let next = observe now (hubEndpoint edge.config.hub.publicKey peers) previous
-        writeTVar edge.sighting next
-        let fixed = edge.config.hub.publicKey : fmap (.publicKey) edge.config.machines
-            seen = Map.fromList [(state.publicKey, endpoint) | state <- peers, state.publicKey `notElem` fixed, Just endpoint <- [state.endpoint]]
-        known <- readTVar edge.endpoints
-        when (seen /= known) do
-          writeTVar edge.endpoints seen
-          modifyTVar' edge.neighbourhood (+ 1)
-        pure (if next /= previous then next else Nothing)
-      for_ changed \_ -> edge.journal.write "the hub moved"
-  threadDelay 2_000_000

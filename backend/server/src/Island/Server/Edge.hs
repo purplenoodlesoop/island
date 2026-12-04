@@ -6,13 +6,14 @@ module Island.Server.Edge
   , Capabilities (..)
   , newEdge
   , reconcileEdge
+  , watchSightings
   , healMembers
   , trustOf
   ) where
 
-import Control.Concurrent (MVar, newMVar, withMVar)
-import Control.Concurrent.STM (TMVar, TVar, newTVarIO)
-import Control.Monad (when, (>=>))
+import Control.Concurrent (MVar, newMVar, threadDelay, withMVar)
+import Control.Concurrent.STM (TMVar, TVar, atomically, modifyTVar', newTVarIO, readTVar, writeTVar)
+import Control.Monad (forever, when, (>=>))
 import Data.Bits (testBit)
 import Data.ByteString qualified as ByteString
 import Data.Foldable (find, for_)
@@ -24,7 +25,7 @@ import Data.Text qualified as T
 import Data.Word (Word64)
 import Island.Core.Address (Address (..), Pool (..), parseAddress)
 import Island.Core.Dump (Endpoint, PeerState (..))
-import Island.Core.Hub (Sighting)
+import Island.Core.Hub (Sighting, hubEndpoint, observe)
 import Island.Core.Invite (Invitations)
 import Island.Core.Peers (Plan (..), Wanted (..), plan)
 import Island.Core.Roster (Policy (..))
@@ -140,6 +141,26 @@ reconcileEdge edge = withMVar edge.writing \_ -> do
           steps = plan fixed wanted actual
       for_ steps.set (edge.wg.setPeer edge.config.interface >=> either (edge.journal.write . describeWgError) pure)
       for_ steps.remove (edge.wg.removePeer edge.config.interface >=> either (edge.journal.write . describeWgError) pure)
+
+watchSightings :: Edge -> IO ()
+watchSightings edge = forever do
+  edge.wg.peers edge.config.interface >>= \case
+    Left failure -> edge.journal.write (describeWgError failure)
+    Right peers -> do
+      now <- edge.clock.now
+      changed <- atomically do
+        previous <- readTVar edge.sighting
+        let next = observe now (hubEndpoint edge.config.hub.publicKey peers) previous
+        writeTVar edge.sighting next
+        let fixed = edge.config.hub.publicKey : fmap (.publicKey) edge.config.machines
+            seen = Map.fromList [(state.publicKey, endpoint) | state <- peers, state.publicKey `notElem` fixed, Just endpoint <- [state.endpoint]]
+        known <- readTVar edge.endpoints
+        when (seen /= known) do
+          writeTVar edge.endpoints seen
+          modifyTVar' edge.neighbourhood (+ 1)
+        pure (if next /= previous then next else Nothing)
+      for_ changed \_ -> edge.journal.write "the hub moved"
+  threadDelay 2_000_000
 
 healMembers :: Edge -> IO ()
 healMembers edge = withMVar edge.writing \_ -> do

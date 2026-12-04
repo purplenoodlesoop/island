@@ -219,9 +219,10 @@ reach the coordinator at all.
    island: a build pinned to it, or one that joined it before.
 4. The app encapsulates to the edge's static ML-KEM-768 key, pinned in the
    network descriptor, and seals the invitation, name, public key and a fresh
-   ML-KEM-768 encapsulation key under the shared secret (HMAC-SHA256 stream, then
-   HMAC-SHA256 over the ciphertext; `island/v1 enrol request`). The answer is
-   sealed the same way (`island/v1 enrol reply`). A recording of the TLS
+   ML-KEM-768 encapsulation key with ChaCha20-Poly1305 under a key derived from
+   the shared secret (HKDF-SHA256, `island/v1 enrol request`). The answer is
+   sealed the same way (`island/v1 enrol reply`). Each seal starts with its own
+   random 12-byte nonce and ends with the 16-byte tag. A recording of the TLS
    session, which is TLS 1.3 only, reveals nothing to a quantum computer later.
 5. The coordinator allocates an address, encapsulates to the device's key and
    adds the peer to the edge. Its link key is derived from that secret

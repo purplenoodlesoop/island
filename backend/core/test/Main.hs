@@ -387,17 +387,22 @@ prop_sealing_matches_the_reference :: Property
 prop_sealing_matches_the_reference = withTests 1 $ property do
   let shared = ByteString.pack [0 .. 31]
       plain = TE.encodeUtf8 "island sealed enrolment test, longer than one block of thirty-two bytes"
-      sealed = seal shared "island/v1 enrol request" plain
-  TE.decodeUtf8 (Base64.encode sealed) === "4zuRLDBCTVEVYxPSkDM9uxjxcGr5MHYLy6PbC+HfyuvXcrVP+c5a5wbixTm/+g7HMso1JrjCn7eSaR+np9zGAirZXP3bhmNhwnXUfo83wRpj9z/NJEK0mwe/yb1jvR+RNHVwhIYs3g=="
-  unseal shared "island/v1 enrol request" sealed === Just plain
-  unseal shared "island/v1 enrol reply" sealed === Nothing
-  unseal shared "island/v1 enrol request" (ByteString.map (+ 1) sealed) === Nothing
+  reference <- evalEither (Base64.decode "oKGio6SlpqeoqaqrhhOJpex7T+6sGTJST0njpGQEOSl5SBjLQLah+EuYyHFtGO1fqK4GelKttpyWRUduYotUEfNm+75sk4XKRQJjsiKVlq9rCYNE6dncw54RhWjqH8m16uUh")
+  empty <- evalEither (Base64.decode "oKGio6SlpqeoqaqrSuEhEOy615u5CZ3KPA0vKQ==")
+  unseal shared "island/v1 enrol request" reference === Just plain
+  unseal shared "island/v1 enrol request" empty === Just mempty
+  unseal shared "island/v1 enrol reply" reference === Nothing
+  unseal shared "island/v1 enrol request" (ByteString.map (+ 1) reference) === Nothing
+  unseal shared "island/v1 enrol request" (ByteString.take 27 reference) === Nothing
 
 prop_sealing_roundtrips :: Property
 prop_sealing_roundtrips = property do
   shared <- forAll (Gen.bytes (Range.singleton 32))
   plain <- forAll (Gen.bytes (Range.linear 0 300))
-  unseal shared "label" (seal shared "label" plain) === Just plain
+  sealed <- evalIO (seal shared "label" plain)
+  again <- evalIO (seal shared "label" plain)
+  unseal shared "label" sealed === Just plain
+  sealed /== again
 
 prop_call_tag_matches_the_reference :: Property
 prop_call_tag_matches_the_reference = withTests 1 $ property do

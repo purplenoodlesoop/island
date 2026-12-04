@@ -12,20 +12,28 @@ void main() {
   );
 
   test("sealing matches the edge's", () {
-    final sealed = shared.sealed("island/v1 enrol request", plain);
-    expect(
-      base64Encode(sealed),
-      "4zuRLDBCTVEVYxPSkDM9uxjxcGr5MHYLy6PbC+HfyuvXcrVP+c5a5wbixTm/+g7HMso1JrjCn7eSaR+np9zGAirZXP3bhmNhwnXUfo83wRpj9z/NJEK0mwe/yb1jvR+RNHVwhIYs3g==",
+    const label = "island/v1 enrol request";
+    final reference = base64Decode(
+      "oKGio6SlpqeoqaqrhhOJpex7T+6sGTJST0njpGQEOSl5SBjLQLah+EuYyHFtGO1f"
+      "qK4GelKttpyWRUduYotUEfNm+75sk4XKRQJjsiKVlq9rCYNE6dncw54RhWjqH8m16uUh",
     );
-    expect(shared.opened("island/v1 enrol request", sealed), plain);
-    expect(shared.opened("island/v1 enrol reply", sealed), isNull);
+    expect(shared.opened(label, reference), plain);
     expect(
       shared.opened(
-        "island/v1 enrol request",
-        sealed.map((byte) => (byte + 1) & 0xff).toList(),
+        label,
+        base64Decode("oKGio6SlpqeoqaqrSuEhEOy615u5CZ3KPA0vKQ=="),
       ),
+      isEmpty,
+    );
+    expect(shared.opened("island/v1 enrol reply", reference), isNull);
+    expect(
+      shared.opened(label, reference.map((byte) => (byte + 1) & 0xff).toList()),
       isNull,
     );
+    expect(shared.opened(label, reference.sublist(0, 27)), isNull);
+    final sealed = shared.sealed(label, plain);
+    expect(shared.opened(label, sealed), plain);
+    expect(shared.sealed(label, plain), isNot(sealed));
   });
 
   test("an offer's proof matches the hub's", () {

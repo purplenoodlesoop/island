@@ -17,18 +17,18 @@ module Island.Core.Keys
   , offerDigest
   ) where
 
-import Crypto.Error (maybeCryptoError)
+import Crypto.Cipher.ChaChaPoly1305 qualified as ChaCha
+import Crypto.Error (maybeCryptoError, throwCryptoError)
 import Crypto.Hash (Digest, hash)
 import Crypto.Hash.Algorithms (SHA256)
 import Crypto.KDF.HKDF qualified as Hkdf
 import Crypto.MAC.HMAC (HMAC, hmac)
 import Crypto.PubKey.Curve25519 qualified as X25519
-import Data.Bits (xor)
+import Crypto.Random (getRandomBytes)
 import Data.ByteArray (constEq, convert)
 import Data.ByteString qualified as ByteString
 import Data.ByteString.Base16 qualified as Base16
 import Data.ByteString.Base64 qualified as Base64
-import Data.ByteString.Builder qualified as Builder
 import Data.ByteString.Char8 qualified as Char8
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -65,30 +65,27 @@ secretOf secret = if ByteString.length secret == 32 then Right secret else Left 
 derive :: ByteString.ByteString -> ByteString.ByteString -> ByteString.ByteString -> T.Text
 derive salt secret info = TE.decodeUtf8 (Base64.encode (Hkdf.expand (Hkdf.extract @SHA256 salt secret) info 32 :: ByteString.ByteString))
 
-streamFor :: ByteString.ByteString -> Int -> ByteString.ByteString
-streamFor key size = ByteString.take size (ByteString.concat (fmap block (takeWhile (\counter -> counter * 32 < size + 32) [0 ..])))
+-- ChaCha20-Poly1305 under a key of its own per label, a random nonce first.
+sealing :: ByteString.ByteString -> T.Text -> ByteString.ByteString -> ChaCha.State
+sealing shared label nonce = ChaCha.finalizeAAD (throwCryptoError (ChaCha.initialize key =<< ChaCha.nonce12 nonce))
  where
-  block counter = convert (hmac key (ByteString.toStrict (Builder.toLazyByteString (Builder.word32BE (fromIntegral (counter :: Int))))) :: HMAC SHA256)
+  key = Hkdf.expand (Hkdf.extract @SHA256 ByteString.empty shared) (TE.encodeUtf8 label) 32 :: ByteString.ByteString
 
-sealKeys :: ByteString.ByteString -> T.Text -> (ByteString.ByteString, ByteString.ByteString)
-sealKeys shared label = (raw "enc", raw "mac")
- where
-  raw part = Hkdf.expand (Hkdf.extract @SHA256 ByteString.empty shared) (TE.encodeUtf8 (label <> " " <> part)) 32 :: ByteString.ByteString
-
-seal :: ByteString.ByteString -> T.Text -> ByteString.ByteString -> ByteString.ByteString
-seal shared label plain = cipher <> convert (hmac macKey cipher :: HMAC SHA256)
- where
-  (encKey, macKey) = sealKeys shared label
-  cipher = ByteString.pack (ByteString.zipWith xor plain (streamFor encKey (ByteString.length plain)))
+seal :: ByteString.ByteString -> T.Text -> ByteString.ByteString -> IO ByteString.ByteString
+seal shared label plain = do
+  nonce <- getRandomBytes 12
+  let (cipher, state) = ChaCha.encrypt plain (sealing shared label nonce)
+  pure (nonce <> cipher <> convert (ChaCha.finalize state))
 
 unseal :: ByteString.ByteString -> T.Text -> ByteString.ByteString -> Maybe ByteString.ByteString
 unseal shared label sealed
-  | ByteString.length sealed < 32 = Nothing
-  | not (constEq (convert (hmac macKey cipher :: HMAC SHA256) :: ByteString.ByteString) tag) = Nothing
-  | otherwise = Just (ByteString.pack (ByteString.zipWith xor cipher (streamFor encKey (ByteString.length cipher))))
+  | ByteString.length sealed < 28 = Nothing
+  | constEq (convert (ChaCha.finalize state) :: ByteString.ByteString) tag = Just plain
+  | otherwise = Nothing
  where
-  (encKey, macKey) = sealKeys shared label
-  (cipher, tag) = ByteString.splitAt (ByteString.length sealed - 32) sealed
+  (nonce, rest) = ByteString.splitAt 12 sealed
+  (cipher, tag) = ByteString.splitAt (ByteString.length rest - 16) rest
+  (plain, state) = ChaCha.decrypt cipher (sealing shared label nonce)
 
 callTag :: T.Text -> ByteString.ByteString -> Integer -> Either KeyError ByteString.ByteString
 callTag base path unix = do

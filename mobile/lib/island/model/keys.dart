@@ -3,6 +3,9 @@ import "dart:math";
 import "dart:typed_data";
 
 import "package:crypto/crypto.dart";
+import "package:cryptography/cryptography.dart"
+    show SecretBox, SecretBoxAuthenticationError, SecretKeyData;
+import "package:cryptography/dart.dart";
 
 extension SharedSecret on Uint8List {
   String get enrolledEdge => _derive(const [], "island/v1 enrol edge");
@@ -40,53 +43,30 @@ extension SharedSecret on Uint8List {
     return left.length < right.length;
   }
 
-  Uint8List sealed(String label, List<int> plain) {
-    final keys = _sealKeys(label);
-    final cipher = _xor(plain, _stream(keys.enc, plain.length));
-    return Uint8List.fromList([
-      ...cipher,
-      ...Hmac(sha256, keys.mac).convert(cipher).bytes,
-    ]);
-  }
+  // ChaCha20-Poly1305 under a key of its own per label, a random nonce first.
+  Uint8List sealed(String label, List<int> plain) =>
+      _aead.encryptSync(plain, secretKey: _sealKey(label)).concatenation();
 
   Uint8List? opened(String label, List<int> sealed) {
-    if (sealed.length < 32) {
+    if (sealed.length < 28) {
       return null;
     }
-    final keys = _sealKeys(label);
-    final cipher = sealed.sublist(0, sealed.length - 32);
-    final tag = sealed.sublist(sealed.length - 32);
-    return _equal(Hmac(sha256, keys.mac).convert(cipher).bytes, tag)
-        ? _xor(cipher, _stream(keys.enc, cipher.length))
-        : null;
+    try {
+      return Uint8List.fromList(
+        _aead.decryptSync(
+          SecretBox.fromConcatenation(sealed, nonceLength: 12, macLength: 16),
+          secretKey: _sealKey(label),
+        ),
+      );
+    } on SecretBoxAuthenticationError {
+      return null;
+    }
   }
 
-  ({List<int> enc, List<int> mac}) _sealKeys(String label) => (
-    enc: _expand(const [], "$label enc"),
-    mac: _expand(const [], "$label mac"),
-  );
+  static const _aead = DartChacha20.poly1305Aead();
 
-  static List<int> _stream(List<int> key, int size) => [
-    for (var counter = 0; counter * 32 < size; counter++)
-      ...Hmac(sha256, key).convert([
-        (counter >> 24) & 0xff,
-        (counter >> 16) & 0xff,
-        (counter >> 8) & 0xff,
-        counter & 0xff,
-      ]).bytes,
-  ].take(size).toList();
-
-  static Uint8List _xor(List<int> left, List<int> right) => Uint8List.fromList([
-    for (var at = 0; at < left.length; at++) left[at] ^ right[at],
-  ]);
-
-  static bool _equal(List<int> left, List<int> right) =>
-      left.length == right.length &&
-      Iterable<int>.generate(
-            left.length,
-            (at) => left[at] ^ right[at],
-          ).fold(0, (all, each) => all | each) ==
-          0;
+  SecretKeyData _sealKey(String label) =>
+      SecretKeyData(_expand(const [], label));
 
   List<int> _expand(List<int> salt, String info) =>
       _expandBytes(salt, utf8.encode(info));

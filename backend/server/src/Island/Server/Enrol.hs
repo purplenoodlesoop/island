@@ -62,7 +62,8 @@ enrolWith edge context request = do
   atomically (modifyTVar' edge.generation (+ 1) >> modifyTVar' edge.neighbourhood (+ 1))
   edge.journal.write ("enrolled " <> labelled <> " at " <> stored.address)
   let response = membership edge stored & #kemCiphertext .~ encapsulated.ciphertext
-  pure (defMessage & #sealed .~ seal shared "island/v1 enrol reply" (encodeMessage response))
+  sealed <- seal shared "island/v1 enrol reply" (encodeMessage response)
+  pure (defMessage & #sealed .~ sealed)
 
 refuse :: IO a
 refuse = Rpc.throwRpc Rpc.PermissionDenied "enrolment refused"

@@ -8,8 +8,8 @@ module Island.Server.Tagged
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Island.Core.Keys (callHeader, callValue)
-import Island.Server.Coordinator (IslandClient (..))
 import Island.Server.Env (Clock (..), systemClock)
+import Island.Server.IslandService (IslandClient (..))
 import Island.Server.Pinned (Edgeward (..), withEdge)
 import Peculiar.Rpc qualified as Rpc
 

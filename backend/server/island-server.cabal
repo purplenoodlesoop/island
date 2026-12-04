@@ -69,6 +69,7 @@ library
         Island.Server.Hub
         Island.Server.HubService
         Island.Server.Install
+        Island.Server.IslandService
         Island.Server.Join
         Island.Server.Kem
         Island.Server.Kernel

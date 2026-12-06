@@ -20,7 +20,7 @@ import Data.Text.Encoding qualified as TE
 import GHC.Generics (Generic, Generically (..))
 import Island.Core.Dump (Endpoint (..), renderEndpoint)
 import Island.Core.Keys (Enrolled (..), enrolled, seal, unseal)
-import Island.Server.Coordinator (EnrolmentClient (..))
+import Island.Server.IslandService (EnrolmentClient (..))
 import Island.Server.Kem (Encapsulated (..), decapsulate, encapsulate, keyPair)
 import Island.Server.Network (Invite (..), Network (..), decodeNetwork, describeNetworkError, networkDigest, parseInvite, requestToken)
 import Island.Server.Pinned (Edgeward (..), edgewardOf, withEdge)

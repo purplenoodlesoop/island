@@ -22,7 +22,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Island.Core.Roster (LockKey (..), fingerprint)
-import Island.Server.Coordinator (IslandClient (..))
+import Island.Server.IslandService (IslandClient (..))
 import Island.Server.Kem (decapsulationBytes, keyPair)
 import Island.Server.Lock (LockPrivate (..), LockPublic (..), lockKeyPair)
 import Island.Server.Network (describeNetworkError, encodeNetwork, networkDigest, readDeployment)

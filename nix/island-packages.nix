@@ -6,6 +6,14 @@
   protoHs,
   runCommandLocal,
 }:
+# The packages build without shared libraries, so GHC compiles each module
+# once instead of also as a .dyn_o. GHC's interpreter still needs dynamic code
+# for whatever a splice runs or imports, so the build fails unless:
+# - a module with splices imports no module of its own component (the
+#   *Service modules, the hedgehog groups that call discover),
+# - a splice runs no code from island-core or island-proto, and
+# - TemplateHaskell is enabled by a LANGUAGE pragma, never in a .cabal file,
+#   where Cabal would compile the whole component dynamically again.
 let
   inherit (lib.fileset) toSource unions;
 
@@ -38,6 +46,7 @@ let
       src = coreSource;
       doHaddock = false;
       enableLibraryProfiling = false;
+      enableSharedLibraries = false;
       libraryHaskellDepends = [
         base
         base16-bytestring
@@ -81,6 +90,7 @@ let
       src = protoSource;
       doHaddock = false;
       enableLibraryProfiling = false;
+      enableSharedLibraries = false;
       libraryHaskellDepends = [
         base
         proto-lens-runtime
@@ -145,6 +155,7 @@ let
       src = serverSource;
       doHaddock = false;
       enableLibraryProfiling = false;
+      enableSharedLibraries = false;
       isLibrary = true;
       isExecutable = true;
       libraryHaskellDepends = [

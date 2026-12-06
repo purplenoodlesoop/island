@@ -69,6 +69,7 @@ library
         Island.Server.Hub
         Island.Server.HubService
         Island.Server.Install
+        Island.Server.IslandService
         Island.Server.Join
         Island.Server.Kem
         Island.Server.Kernel
@@ -157,9 +158,8 @@ test-suite island-server-test
     type:             exitcode-stdio-1.0
     hs-source-dirs:   test
     main-is:          Main.hs
-    other-modules:    Approval, Candidates, Descriptor
-    ghc-options:      -threaded
-    default-extensions: TemplateHaskell
+    other-modules:    Candidates, Descriptor, Server
+    ghc-options:      -threaded -O0
     build-depends:
         base,
         base16-bytestring,
@@ -183,8 +183,7 @@ test-suite island-server-tunneld-test
     type:             exitcode-stdio-1.0
     hs-source-dirs:   test
     main-is:          Tunneld.hs
-    ghc-options:      -threaded
-    default-extensions: TemplateHaskell
+    ghc-options:      -threaded -O0
     build-depends:
         base,
         bytestring,

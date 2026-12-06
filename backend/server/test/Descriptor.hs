@@ -1,27 +1,41 @@
+{-# LANGUAGE TemplateHaskell #-}
+
 module Descriptor
   ( networkTests
-  , genNetwork
   ) where
 
-import Data.Bits (complement)
+import Control.Monad (foldM)
+import Data.Bits (complement, shiftR)
 import Data.ByteString qualified as ByteString
 import Data.ByteString.Base16 qualified as Base16
 import Data.ByteString.Base64 qualified as Base64
+import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Data.Word (Word8)
+import Data.Word (Word64, Word8)
 import Hedgehog
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
-import Island.Core.Roster (LockKey (..))
-import Island.Server.Lock (LockPublic (..))
+import Island.Core.Address (Address (..), Pool (..))
+import Island.Core.Roster (LockKey (..), Policy (..), Roster (Roster), RosterError (..))
+import Island.Core.Roster qualified as Roster
+import Island.Server.Lock (LockPrivate, LockPublic (..), lockKeyPair)
 import Island.Server.Network
+import Island.Server.Roster (RosterProblem (..), Trust (..), Verified (..), carrying, countersign, signRoster, verifySigned)
+import Lens.Family2 ((&), (.~), (^.))
+import Proto.Island.V1.Island qualified as Wire
 
 networkTests :: Group
 networkTests = $$discover
 
 sequenceOf :: Int -> (Int -> Int) -> ByteString.ByteString
 sequenceOf size step = ByteString.pack [fromIntegral (step at `mod` 256) :: Word8 | at <- [0 .. size - 1]]
+
+-- Gen.bytes draws every byte through the generator, which is slow for keys
+-- as long as ML-DSA's and ML-KEM's; a seeded stream is enough for
+-- properties about the encoding.
+genBlob :: Int -> Gen ByteString.ByteString
+genBlob size = fst . ByteString.unfoldrN size (\state -> Just (fromIntegral (state `shiftR` 56), state * 6364136223846793005 + 1442695040888963407)) <$> Gen.word64 Range.constantBounded
 
 genText :: Gen T.Text
 genText = Gen.text (Range.linear 0 24) Gen.unicode
@@ -33,7 +47,7 @@ genAddress :: Gen T.Text
 genAddress = T.intercalate "." . fmap (T.pack . show) <$> Gen.list (Range.singleton 4) (Gen.int (Range.linear 0 255))
 
 genLockKey :: Gen LockKey
-genLockKey = LockKey <$> Gen.bytes (Range.singleton 32) <*> Gen.bytes (Range.singleton 1952) <*> genText <*> Gen.bool
+genLockKey = LockKey <$> Gen.bytes (Range.singleton 32) <*> genBlob 1952 <*> genText <*> Gen.bool
 
 genMachine :: Gen NetworkMachine
 genMachine = NetworkMachine <$> genText <*> genAddress <*> genKey
@@ -51,8 +65,8 @@ genNetwork = do
   edgePort <- Gen.word32 Range.linearBounded
   prefix <- Gen.word32 (Range.linear 0 32)
   coordinatorPort <- Gen.word32 Range.linearBounded
-  edgeKem <- Gen.bytes (Range.singleton 1184)
-  hubSigning <- LockPublic <$> Gen.bytes (Range.singleton 32) <*> Gen.bytes (Range.singleton 1952)
+  edgeKem <- genBlob 1184
+  hubSigning <- LockPublic <$> Gen.bytes (Range.singleton 32) <*> genBlob 1952
   poolFirst <- genAddress
   poolLast <- genAddress
   machines <- Gen.list (Range.linear 0 3) genMachine
@@ -171,11 +185,11 @@ prop_the_shared_vector_has_its_digest = withTests 1 $ property do
 prop_a_later_version_names_the_one_it_replaces :: Property
 prop_a_later_version_names_the_one_it_replaces = withTests 50 $ property do
   before <- forAll genNetwork
-  after <- forAll genNetwork
-  let bytes = following (encodeNetwork before) after
+  later <- forAll genNetwork
+  let bytes = following (encodeNetwork before) later
   next <- evalEither (decodeNetwork bytes)
   next.previous === networkDigest (encodeNetwork before)
-  content next === content after
+  content next === content later
 
 prop_changes_read_in_plain_words :: Property
 prop_changes_read_in_plain_words = withTests 1 $ property do
@@ -185,3 +199,136 @@ prop_changes_read_in_plain_words = withTests 1 $ property do
   changesBetween network network{machines = network.machines <> [nas]} === ["Adds machine nas · 10.66.0.5"]
   changesBetween network network{certificate = "other"} === ["Replaces the edge's certificate"]
   changesBetween network network{hubSigning = LockPublic{ed25519 = flipped network.hubSigning.ed25519, mlDsa = network.hubSigning.mlDsa}} === ["Replaces home's directory key"]
+
+type Signer = (LockPublic, LockPrivate)
+
+lockOf :: T.Text -> Bool -> Signer -> LockKey
+lockOf name recovery (public, _) = LockKey{ed25519 = public.ed25519, mlDsa = public.mlDsa, name, recovery}
+
+trustFor :: [LockKey] -> Trust
+trustFor genesis =
+  Trust
+    { policy = Policy{pool = Pool{first = Address 10, last = Address 20}, reservedKeys = Set.empty, reservedAddresses = Set.empty, minVersion = 0, pinnedDigest = Nothing}
+    , genesis
+    }
+
+moved :: Roster -> Word64 -> ByteString.ByteString -> ByteString.ByteString -> Roster
+moved roster version previous network = Roster{version, members = roster.members, lockKeys = roster.lockKeys, previous, network}
+
+after :: Verified -> Word64 -> Roster
+after verified version = moved verified.roster version (Roster.rosterDigest (verified.signed ^. #roster)) verified.roster.network
+
+refused :: RosterProblem -> IO (Either RosterProblem Verified) -> PropertyT IO ()
+refused problem checking = evalIO checking >>= either (=== problem) (const failure)
+
+made :: PropertyT IO Signer
+made = evalMaybe =<< evalIO lockKeyPair
+
+signedBy :: [Signer] -> Roster -> PropertyT IO Wire.SignedRoster
+signedBy signers roster = case signers of
+  [] -> failure
+  (public, private) : rest -> do
+    first <- evalMaybe =<< evalIO (signRoster public private roster)
+    foldM (\signed (otherPublic, otherPrivate) -> evalMaybe =<< evalIO (countersign otherPublic otherPrivate signed)) first rest
+
+data Island = Island
+  { trust :: Trust
+  , alpha :: Signer
+  , beta :: Signer
+  , first :: Verified
+  , genesis :: ByteString.ByteString
+  , next :: ByteString.ByteString
+  }
+
+island :: PropertyT IO Island
+island = do
+  alpha <- made
+  beta <- made
+  started <- forAll genNetwork
+  changed <- forAll genNetwork
+  let keys = [lockOf "alpha" False alpha, lockOf "beta" False beta]
+      trust = trustFor keys
+      genesis = encodeNetwork (content started)
+      roster = Roster{version = 1, members = [], lockKeys = keys, previous = mempty, network = mempty}
+  signed <- signedBy [alpha] roster
+  first <- evalEither =<< evalIO (verifySigned trust Nothing signed)
+  pure Island{trust, alpha, beta, first, genesis, next = following genesis changed}
+
+changeTo :: Island -> ByteString.ByteString -> Roster
+changeTo held bytes = moved (after held.first 2) 2 (Roster.rosterDigest (held.first.signed ^. #roster)) (networkDigest bytes)
+
+prop_a_new_version_needs_two_trusted_devices :: Property
+prop_a_new_version_needs_two_trusted_devices = withTests 5 $ property do
+  held <- island
+  let candidate = changeTo held held.next
+  once <- carrying held.next <$> signedBy [held.alpha] candidate
+  refused Incomplete (verifySigned held.trust (Just held.first) once)
+  twice <- carrying held.next <$> signedBy [held.alpha, held.alpha] candidate
+  refused Incomplete (verifySigned held.trust (Just held.first) twice)
+  both <- carrying held.next <$> signedBy [held.alpha, held.beta] candidate
+  approved <- evalEither =<< evalIO (verifySigned held.trust (Just held.first) both)
+  approved.descriptor === Just held.next
+  approved.roster.network === networkDigest held.next
+  member <- carrying "padding the edge added" <$> signedBy [held.alpha] (after approved 3)
+  later <- evalEither =<< evalIO (verifySigned held.trust (Just approved) member)
+  later.descriptor === Just held.next
+  later.signed ^. #network === ""
+
+prop_the_recovery_key_alone_approves_a_version :: Property
+prop_the_recovery_key_alone_approves_a_version = withTests 3 $ property do
+  held <- island
+  recovery <- made
+  let keys = held.first.roster.lockKeys <> [lockOf "recovery" True recovery]
+  base <- signedBy [held.alpha, held.beta] Roster{version = 2, members = [], lockKeys = keys, previous = Roster.rosterDigest (held.first.signed ^. #roster), network = mempty}
+  trusted <- evalEither =<< evalIO (verifySigned held.trust (Just held.first) base)
+  let candidate = moved (after trusted 3) 3 (Roster.rosterDigest (trusted.signed ^. #roster)) (networkDigest held.next)
+  alone <- carrying held.next <$> signedBy [recovery] candidate
+  approved <- evalEither =<< evalIO (verifySigned held.trust (Just trusted) alone)
+  approved.descriptor === Just held.next
+
+prop_unsigned_and_hub_signed_versions_are_refused :: Property
+prop_unsigned_and_hub_signed_versions_are_refused = withTests 3 $ property do
+  held <- island
+  hub <- made
+  let candidate = changeTo held held.next
+  signed <- carrying held.next <$> signedBy [held.alpha, held.beta] candidate
+  let unsigned = signed & #signer .~ "" & #ed25519Signature .~ "" & #mlDsaSignature .~ "" & #countersignatures .~ []
+  refused UnknownSigner (verifySigned held.trust (Just held.first) unsigned)
+  byHub <- carrying held.next <$> signedBy [hub] candidate
+  refused UnknownSigner (verifySigned held.trust (Just held.first) byHub)
+  hubTwice <- carrying held.next <$> signedBy [held.alpha, hub] candidate
+  refused Incomplete (verifySigned held.trust (Just held.first) hubTwice)
+
+prop_versions_the_edge_forges_are_refused :: Property
+prop_versions_the_edge_forges_are_refused = withTests 5 $ property do
+  held <- island
+  other <- forAll genNetwork
+  let candidate = changeTo held held.next
+      forged = following held.genesis other
+  signed <- signedBy [held.alpha, held.beta] candidate
+  refused (Rejected NetworkMissing) (verifySigned held.trust (Just held.first) signed)
+  refused (Rejected NetworkMissing) (verifySigned held.trust (Just held.first) (carrying forged signed))
+  refused (Rejected NetworkMissing) (verifySigned held.trust (Just held.first) (carrying "not a network" signed))
+  let renamed = signed & #roster .~ (signed ^. #roster <> ByteString.pack [0x2a, 0x00])
+  refused BadSignature (verifySigned held.trust (Just held.first) (carrying held.next renamed))
+  unchanged <- signedBy [held.alpha] (after held.first 2)
+  plain <- evalEither =<< evalIO (verifySigned held.trust (Just held.first) (carrying forged unchanged))
+  plain.descriptor === Nothing
+  plain.signed ^. #network === ""
+
+prop_versions_chain_from_the_one_in_force :: Property
+prop_versions_chain_from_the_one_in_force = withTests 5 $ property do
+  held <- island
+  later <- forAll genNetwork
+  approved <- evalEither =<< evalIO . verifySigned held.trust (Just held.first) . carrying held.next =<< signedBy [held.alpha, held.beta] (changeTo held held.next)
+  let base = after approved 3
+      towards bytes = moved base 3 base.previous bytes
+      linked = following held.next later
+      stale = following held.genesis later
+  onward <- carrying linked <$> signedBy [held.alpha, held.beta] (towards (networkDigest linked))
+  taken <- evalEither =<< evalIO (verifySigned held.trust (Just approved) onward)
+  taken.descriptor === Just linked
+  skipped <- carrying stale <$> signedBy [held.alpha, held.beta] (towards (networkDigest stale))
+  refused (Rejected NetworkUnlinked) (verifySigned held.trust (Just approved) skipped)
+  back <- signedBy [held.alpha, held.beta] (towards mempty)
+  refused (Rejected NetworkUnlinked) (verifySigned held.trust (Just approved) back)

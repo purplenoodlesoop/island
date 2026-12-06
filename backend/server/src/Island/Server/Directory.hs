@@ -15,10 +15,10 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Island.Core.Address (parseAddress, renderAddress)
 import Island.Server.Config (Agent (..))
-import Island.Server.Coordinator (IslandClient (..))
 import Island.Server.Env (Journal (..), trySync)
 import Island.Server.Fetch (Fetcher, fetchSmall, newFetcher)
 import Island.Server.Hub (Hub (..))
+import Island.Server.IslandService (IslandClient (..))
 import Island.Server.Lock (LockPrivate (..), LockPublic (..), lockKeyPair)
 import Island.Server.Roster (Verified)
 import Island.Server.Sightings (View (..), signView, viewOf)

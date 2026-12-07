@@ -427,8 +427,9 @@ final plan = Store<Plan?>.accum((ctx) {
         final Located seen,
         final Plan current,
       )) {
-        if (seen.drain case final LogDrain drain) {
-          logDrainHeard(ctx, drain);
+        if (Directory.fromBuffer(signed.directory) case final listed
+            when listed.hasLogDrain()) {
+          logDrainHeard(ctx, listed.logDrain);
         }
         final next = current.located(
           seen,

@@ -699,9 +699,8 @@ message Endpoint {
   repeated string allowed_ips = 5;
 }
 
-// Served by the hub's log drain, behind its public name and its island one,
-// to anyone: a batch counts only when it opens, which takes the sending
-// member's WireGuard key.
+// Served by the hub's log drain behind its public name, to anyone: a batch
+// counts only when it opens under the WireGuard key of a member.
 service Logs {
   rpc Ship(ShipRequest) returns (ShipResponse);
 }
@@ -709,11 +708,12 @@ service Logs {
 // A LogBatch sealed with ChaCha20-Poly1305, a random nonce first, under the
 // key HKDF-SHA256 derives from the ML-KEM secret of `kem_ciphertext` followed
 // by the X25519 agreement of the member's WireGuard key and the drain's, with
-// "island/v1 log ", then the member's public key, as its info.
+// "island/v1 log ", then the member's public key, as its info. The request
+// does not name the member: the drain finds it by the key the batch opens
+// under.
 message ShipRequest {
-  string public_key = 1;
-  bytes kem_ciphertext = 2;
-  bytes sealed = 3;
+  bytes kem_ciphertext = 1;
+  bytes sealed = 2;
 }
 
 message ShipResponse {}

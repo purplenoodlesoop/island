@@ -32,7 +32,7 @@ drainTests =
   Group
     "drain"
     [ ("a member's sealed batch reaches the log store under its name", shipped)
-    , ("a stranger, a changed batch or another member's key is refused", refused)
+    , ("a stranger's, a changed or another member's batch is refused", refused)
     ]
 
 at :: UTCTime
@@ -53,7 +53,7 @@ sealedBy device (agreementPublic, kemPublic) plain = do
   drain <- maybe (fail "the drain's key does not parse") pure (maybeCryptoError (X25519.publicKey agreementPublic))
   let agreed = convert (X25519.dh drain device) :: ByteString.ByteString
   sealed <- seal (drainSecret secret agreed) (drainLabel (keyText device)) plain
-  pure (defMessage & #publicKey .~ keyText device & #kemCiphertext .~ ciphertext & #sealed .~ sealed)
+  pure (defMessage & #kemCiphertext .~ ciphertext & #sealed .~ sealed)
 
 withDrain :: (DrainKeys -> (ByteString.ByteString, ByteString.ByteString) -> IO a) -> IO a
 withDrain continue = withSystemTempDirectory "drain" \directory -> do
@@ -89,6 +89,6 @@ refused = withTests 1 $ property do
       accepted <- ship both good
       stranger <- ship Map.empty good
       changed <- ship both (good & #sealed .~ flipped)
-      posing <- ship both (good & #publicKey .~ keyText other)
+      posing <- ship (Map.singleton (keyText other) "pixel-yakov") good
       pure (isRight accepted, all isLeft [stranger, changed, posing])
   outcomes === (True, True)

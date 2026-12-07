@@ -55,7 +55,7 @@ stampOf :: T.Text -> Maybe UTCTime
 stampOf line = zonedTimeToUTC <$> iso8601ParseM (T.unpack (T.takeWhile (/= ' ') line))
 
 pushOf :: T.Text -> UTCTime -> [T.Text] -> Push
-pushOf device now lines =
+pushOf device now said =
   Push
     { streams =
         [ Stream{stream = Labels{job = "island-devices", device}, values}
@@ -64,7 +64,7 @@ pushOf device now lines =
         ]
     }
  where
-  stamped = snd (mapAccumL carry Nothing (filter (not . T.null . T.strip) lines))
+  stamped = snd (mapAccumL carry Nothing (filter (not . T.null . T.strip) said))
   carry previous line =
     let at = maybe (fromMaybe now previous) (min now) (stampOf line)
      in (Just at, (at, line))

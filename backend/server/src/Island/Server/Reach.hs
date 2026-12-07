@@ -6,6 +6,7 @@ module Island.Server.Reach
 
 import Control.Concurrent.STM (atomically, modifyTVar', readTVarIO, writeTVar)
 import Control.Monad (unless, when)
+import Data.ByteString qualified as ByteString
 import Data.Containers.ListUtils (nubOrd)
 import Data.Either (fromRight)
 import Data.Either.Extra (eitherToMaybe)
@@ -15,7 +16,7 @@ import Data.ProtoLens (defMessage)
 import Data.ProtoLens.Labels ()
 import Data.Set qualified as Set
 import Data.Text qualified as T
-import Island.Core.Candidate (candidatesOf, chosen, ladderOf, remembered, restarted, roamed, shifted, step)
+import Island.Core.Candidate (candidatesOf, chosen, introduced, ladderOf, remembered, restarted, roamed, shifted, step)
 import Island.Core.Dump (Endpoint (..), renderEndpoint)
 import Island.Core.Mesh (direct)
 import Island.Server.Env (Clock (..), Journal (..), systemClock)
@@ -50,13 +51,14 @@ located mesh = do
       let changed = nubOrd (shifted before listed <> roamed seen observed)
           itself = mesh.own `elem` changed
           again = restarted began starts
+          met = introduced began starts
           moved = if itself then Map.keys kept else nubOrd (changed <> again)
       when itself (mesh.journal.write "the hub lists this device on another network: every neighbour through the hub until it answers here")
       atomically do
-        writeTVar mesh.tables.candidates (remembered before listed)
+        writeTVar mesh.tables.candidates (remembered (not . null) before listed)
         writeTVar mesh.tables.observed observed
-        writeTVar mesh.tables.starts starts
-        modifyTVar' mesh.tables.restarts (Set.union (Set.fromList (filter (offers mesh) again)))
+        writeTVar mesh.tables.starts (remembered (not . ByteString.null) began starts)
+        modifyTVar' mesh.tables.restarts (Set.union (Set.fromList (filter (offers mesh) (again <> met))))
         modifyTVar' mesh.tables.trials (`Map.withoutKeys` Set.fromList moved)
         modifyTVar' mesh.tables.left (Map.union (Map.fromList [(peer, now) | peer <- moved]))
         modifyTVar' mesh.tables.routed (`Set.difference` Set.fromList moved)

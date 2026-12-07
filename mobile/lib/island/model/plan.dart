@@ -138,8 +138,15 @@ abstract class Plan with _$Plan {
 
   ISet<String> startedAgain(Located seen) => {
     for (final MapEntry(:key, :value) in (seen.starts ?? const {}).entries)
-      if (value.isNotEmpty && starts.containsKey(key) && starts[key] != value)
+      if (value.isNotEmpty &&
+          (starts[key] ?? "").isNotEmpty &&
+          starts[key] != value)
         key,
+  }.toISet();
+
+  ISet<String> firstStarted(Located seen) => {
+    for (final MapEntry(:key, :value) in (seen.starts ?? const {}).entries)
+      if (value.isNotEmpty && starts[key] == "") key,
   }.toISet();
 
   Plan located(
@@ -230,7 +237,16 @@ abstract class Plan with _$Plan {
           listedFresh: true,
           ownListed: ownCandidates ?? ownListed,
           ownSeen: ownEndpoint ?? ownSeen,
-          starts: seen.starts?.lock ?? starts,
+          starts:
+              seen.starts
+                  ?.map(
+                    (key, value) => MapEntry(
+                      key,
+                      value.isEmpty ? starts[key] ?? value : value,
+                    ),
+                  )
+                  .lock ??
+              starts,
           locatedAt: seen.at,
           homeHeard: seen.homeHeard?.lock ?? homeHeard,
           services: seen.services?.lock ?? services,

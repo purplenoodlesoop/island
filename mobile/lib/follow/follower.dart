@@ -433,6 +433,7 @@ final plan = Store<Plan?>.accum((ctx) {
           own: ctx.read(ownKey),
         );
         final again = current.startedAgain(seen);
+        final first = current.firstStarted(seen);
         for (final fellow in current.neighbours.where(
           (fellow) =>
               current.direct.contains(fellow.publicKey) &&
@@ -448,7 +449,7 @@ final plan = Store<Plan?>.accum((ctx) {
           );
         }
         yield next;
-        for (final key in again) {
+        for (final key in again.union(first)) {
           fellowStartedAgain(ctx, key);
         }
       }

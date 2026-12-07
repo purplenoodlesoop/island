@@ -145,16 +145,19 @@ prop_a_first_or_lapsed_report_is_no_move = withTests 1 $ property do
       moved = Map.fromList [("laptop", [at "10.120.7.9"])]
   Candidate.shifted unreported reported === []
   Candidate.shifted reported unreported === []
-  Candidate.remembered reported unreported === reported
-  Candidate.shifted (Candidate.remembered reported unreported) moved === ["laptop"]
-  Candidate.remembered reported Map.empty === Map.empty
+  Candidate.remembered (not . null) reported unreported === reported
+  Candidate.shifted (Candidate.remembered (not . null) reported unreported) moved === ["laptop"]
+  Candidate.remembered (not . null) reported Map.empty === Map.empty
 
 prop_a_peer_that_starts_again_is_named :: Property
 prop_a_peer_that_starts_again_is_named = withTests 1 $ property do
   let before = Map.fromList [("laptop", "one"), ("phone", "two"), ("server", ""), ("mac", "three"), ("pad", "four")]
       after = Map.fromList [("laptop", "one"), ("phone", "five"), ("server", "six"), ("mac", ""), ("tablet", "seven")]
-  Candidate.restarted before after === ["phone", "server"]
+  Candidate.restarted before after === ["phone"]
+  Candidate.introduced before after === ["server"]
   Candidate.restarted Map.empty after === []
+  Candidate.introduced Map.empty after === []
+  Candidate.restarted (Candidate.remembered (not . ByteString.null) before (Map.fromList [("phone", "")])) (Map.fromList [("phone", "five")]) === ["phone"]
 
 prop_a_failed_pairing_waits_longer_each_time :: Property
 prop_a_failed_pairing_waits_longer_each_time = withTests 1 $ property do

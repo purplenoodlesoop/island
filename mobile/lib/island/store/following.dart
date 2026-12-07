@@ -10,6 +10,7 @@ import "package:island/follow/streams.dart";
 import "package:island/follow/task.dart";
 import "package:island/island/model/held.dart";
 import "package:island/island/model/status.dart";
+import "package:island/logs/store/shipping.dart";
 import "package:island/ssh/store/ssh_store.dart";
 import "package:island_tunnel/island_tunnel.dart";
 
@@ -152,7 +153,8 @@ final following = Store<Status>.accum((ctx) {
           ..read(hubRoster)
           ..read(homeDigest)
           ..read(homeDirectory)
-          ..read(sshAccess);
+          ..read(sshAccess)
+          ..read(logShipping);
         ticking?.cancel();
         ticking = Timer.periodic(
           const Duration(seconds: 5),

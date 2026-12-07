@@ -9,6 +9,7 @@ import "package:island/follow/keys.dart";
 import "package:island/follow/local.dart";
 import "package:island/follow/streams.dart";
 import "package:island/island/model/status.dart";
+import "package:island/logs/store/shipping.dart";
 import "package:island/ssh/store/ssh_store.dart";
 import "package:island_tunnel/island_tunnel.dart";
 
@@ -42,7 +43,8 @@ class FollowTask extends TaskHandler {
       ..read(hubRoster)
       ..read(homeDigest)
       ..read(homeDirectory)
-      ..read(sshAccess);
+      ..read(sshAccess)
+      ..read(logShipping);
     activeSet(_scope, true);
     followStarted(_scope);
   }

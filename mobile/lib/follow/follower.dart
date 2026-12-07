@@ -21,6 +21,7 @@ import "package:island/island/model/network.dart";
 import "package:island/island/model/plan.dart";
 import "package:island/island/model/status.dart";
 import "package:island/lock/model/roster_check.dart";
+import "package:island/logs/store/shipping.dart";
 import "package:island_tunnel/island_tunnel.dart";
 
 const followStarted = Event<void>(debugLabel: "followStarted");
@@ -426,6 +427,9 @@ final plan = Store<Plan?>.accum((ctx) {
         final Located seen,
         final Plan current,
       )) {
+        if (seen.drain case final LogDrain drain) {
+          logDrainHeard(ctx, drain);
+        }
         final next = current.located(
           seen,
           machines: at.machines,

@@ -92,6 +92,7 @@ extension SignedDirectoryCheck on SignedDirectory {
                 ),
             ]
           : null,
+      drain: fromHome && listed.hasLogDrain() ? listed.logDrain : null,
       rosterVersion: listed.rosterVersion,
       rosterDigest: listed.rosterDigest,
       at: now,
@@ -108,6 +109,7 @@ typedef Located = ({
   List<String>? hubCandidates,
   Map<String, int>? homeHeard,
   List<Served>? services,
+  LogDrain? drain,
   Int64 rosterVersion,
   List<int> rosterDigest,
   DateTime at,

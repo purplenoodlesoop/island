@@ -12,6 +12,7 @@ module Island.Core.Candidate
   , ladderOf
   , observed
   , shifted
+  , remembered
   , roamed
   , restarted
   , retryAfter
@@ -155,7 +156,10 @@ observed candidates endpoint = case parseIp endpoint.host of
   same address candidate = parseIp candidate.host == Just address && candidate.port == endpoint.port
 
 shifted :: Map.Map T.Text [Endpoint] -> Map.Map T.Text [Endpoint] -> [T.Text]
-shifted before after = Map.keys (Map.filter id (Map.intersectionWith (\old new -> Set.fromList old /= Set.fromList new) before after))
+shifted before after = Map.keys (Map.filter id (Map.intersectionWith (\old new -> not (null old || null new) && Set.fromList old /= Set.fromList new) before after))
+
+remembered :: Map.Map T.Text [Endpoint] -> Map.Map T.Text [Endpoint] -> Map.Map T.Text [Endpoint]
+remembered before listed = Map.union (Map.filter (not . null) listed) (Map.restrictKeys before (Map.keysSet listed))
 
 roamed :: Map.Map T.Text Endpoint -> Map.Map T.Text Endpoint -> [T.Text]
 roamed before after = Map.keys (Map.filter id (Map.intersectionWith away before after))

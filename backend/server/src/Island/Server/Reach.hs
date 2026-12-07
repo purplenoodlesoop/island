@@ -15,7 +15,7 @@ import Data.ProtoLens (defMessage)
 import Data.ProtoLens.Labels ()
 import Data.Set qualified as Set
 import Data.Text qualified as T
-import Island.Core.Candidate (candidatesOf, chosen, ladderOf, restarted, roamed, shifted, step)
+import Island.Core.Candidate (candidatesOf, chosen, ladderOf, remembered, restarted, roamed, shifted, step)
 import Island.Core.Dump (Endpoint (..), renderEndpoint)
 import Island.Core.Mesh (direct)
 import Island.Server.Env (Clock (..), Journal (..), systemClock)
@@ -53,7 +53,7 @@ located mesh = do
           moved = if itself then Map.keys kept else nubOrd (changed <> again)
       when itself (mesh.journal.write "the hub lists this device on another network: every neighbour through the hub until it answers here")
       atomically do
-        writeTVar mesh.tables.candidates listed
+        writeTVar mesh.tables.candidates (remembered before listed)
         writeTVar mesh.tables.observed observed
         writeTVar mesh.tables.starts starts
         modifyTVar' mesh.tables.restarts (Set.union (Set.fromList (filter (offers mesh) again)))

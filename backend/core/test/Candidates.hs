@@ -137,6 +137,18 @@ prop_a_peer_whose_candidates_change_is_named = withTests 1 $ property do
   Candidate.shifted before after === ["laptop"]
   Candidate.shifted Map.empty after === []
 
+prop_a_first_or_lapsed_report_is_no_move :: Property
+prop_a_first_or_lapsed_report_is_no_move = withTests 1 $ property do
+  let at host = Endpoint{host, port = 51841}
+      reported = Map.fromList [("laptop", [at "192.168.1.23"])]
+      unreported = Map.fromList [("laptop", [])]
+      moved = Map.fromList [("laptop", [at "10.120.7.9"])]
+  Candidate.shifted unreported reported === []
+  Candidate.shifted reported unreported === []
+  Candidate.remembered reported unreported === reported
+  Candidate.shifted (Candidate.remembered reported unreported) moved === ["laptop"]
+  Candidate.remembered reported Map.empty === Map.empty
+
 prop_a_peer_that_starts_again_is_named :: Property
 prop_a_peer_that_starts_again_is_named = withTests 1 $ property do
   let before = Map.fromList [("laptop", "one"), ("phone", "two"), ("server", ""), ("mac", "three"), ("pad", "four")]

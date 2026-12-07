@@ -53,7 +53,7 @@ keptFor :: NominalDiffTime
 keptFor = 6 * nominalDay
 
 stampOf :: T.Text -> Maybe UTCTime
-stampOf line = (zonedTimeToUTC <$> iso8601ParseM stamp) <|> iso8601ParseM stamp
+stampOf line = zonedTimeToUTC <$> iso8601ParseM stamp <|> iso8601ParseM stamp
  where
   stamp = T.unpack (T.takeWhile (/= ' ') line)
 

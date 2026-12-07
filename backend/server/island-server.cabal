@@ -60,6 +60,8 @@ library
         Island.Server.Config
         Island.Server.Delivery
         Island.Server.Directory
+        Island.Server.Drain
+        Island.Server.DrainFiles
         Island.Server.Coordinator
         Island.Server.Edge
         Island.Server.Enrol
@@ -77,6 +79,7 @@ library
         Island.Server.Lock
         Island.Server.Lockdown
         Island.Server.Locks
+        Island.Server.LogsService
         Island.Server.Machine
         Island.Server.MachinePairs
         Island.Server.MachineService
@@ -163,7 +166,7 @@ test-suite island-server-test
     type:             exitcode-stdio-1.0
     hs-source-dirs:   test
     main-is:          Main.hs
-    other-modules:    Approval, Candidates, Descriptor
+    other-modules:    Approval, Candidates, Descriptor, Drained
     ghc-options:      -threaded
     default-extensions: TemplateHaskell
     build-depends:
@@ -172,17 +175,20 @@ test-suite island-server-test
         base64-bytestring,
         bytestring,
         containers,
+        crypton,
         filepath,
         hedgehog,
         island-core,
         island-proto,
         island-server,
         lens-family,
+        memory,
         peculiar-rpc,
         proto-lens,
         sqlite-simple,
         temporary,
-        text
+        text,
+        time
 
 test-suite island-server-tunneld-test
     import:           lang

@@ -7,6 +7,7 @@ module Island.Server.Config
   , Enrolment (..)
   , Coordinator (..)
   , Agent (..)
+  , AgentDrain (..)
   , Service (..)
   , Trusting (..)
   , Tunnel (..)
@@ -139,9 +140,18 @@ data Agent = Agent
   , services :: Maybe [Service]
   , limited :: Maybe (Map.Map T.Text T.Text)
   , name :: Maybe T.Text
+  , drain :: Maybe AgentDrain
   }
   deriving stock (Eq, Show, Generic)
   deriving (FromJSON, ToJSON) via Generically Agent
+
+data AgentDrain = AgentDrain
+  { url :: T.Text
+  , keys :: FilePath
+  , members :: FilePath
+  }
+  deriving stock (Eq, Show, Generic)
+  deriving (FromJSON, ToJSON) via Generically AgentDrain
 
 data Trusting = Trusting
   { lockKeys :: [LockKeyConfig]

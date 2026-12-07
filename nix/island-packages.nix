@@ -32,6 +32,7 @@ let
       hedgehog,
       memory,
       text,
+      time,
       transformers,
     }:
     mkDerivation {
@@ -51,6 +52,7 @@ let
         extra
         memory
         text
+        time
         transformers
       ];
       testHaskellDepends = [
@@ -64,6 +66,7 @@ let
         hedgehog
         memory
         text
+        time
       ];
       license = lib.licenses.mit;
     };
@@ -197,15 +200,18 @@ let
         base64-bytestring
         bytestring
         containers
+        crypton
         filepath
         hedgehog
         island-core
         island-proto
         lens-family
+        memory
         peculiar-rpc
         proto-lens
         temporary
         text
+        time
       ];
       license = lib.licenses.mit;
       mainProgram = "island";

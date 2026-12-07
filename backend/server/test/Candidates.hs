@@ -18,7 +18,7 @@ import Island.Core.Roster (Admitted (..))
 import Island.Server.Config (Service (..))
 import Island.Server.Lock (lockKeyPair)
 import Island.Server.Neighbours (neighboursOf)
-import Island.Server.Sightings (Sighting (..), View (..), reachable, shownTo, sightingsOf, signView, verifyDirectory)
+import Island.Server.Sightings (Drained (..), Sighting (..), View (..), reachable, shownTo, sightingsOf, signView, verifyDirectory)
 import Lens.Family2 ((&), (.~), (^.))
 import Proto.Island.V1.Island qualified as Wire
 
@@ -45,7 +45,10 @@ genSighting =
   dedupe = foldr (\endpoint kept -> endpoint : filter (/= endpoint) kept) []
 
 genView :: Integer -> Gen View
-genView now = View now <$> Gen.list (Range.linear 0 6) genSighting <*> Gen.word64 (Range.linear 0 99) <*> Gen.bytes (Range.singleton 32) <*> pure (Just ("203.0.113.4", 51820)) <*> Gen.list (Range.linear 0 6) ((,) <$> (TE.decodeUtf8 <$> Gen.utf8 (Range.singleton 8) Gen.alphaNum) <*> Gen.integral (Range.linear 0 now)) <*> Gen.list (Range.linear 0 4) genLocal <*> Gen.list (Range.linear 0 4) genService <*> Gen.element ["", "home"]
+genView now = View now <$> Gen.list (Range.linear 0 6) genSighting <*> Gen.word64 (Range.linear 0 99) <*> Gen.bytes (Range.singleton 32) <*> pure (Just ("203.0.113.4", 51820)) <*> Gen.list (Range.linear 0 6) ((,) <$> (TE.decodeUtf8 <$> Gen.utf8 (Range.singleton 8) Gen.alphaNum) <*> Gen.integral (Range.linear 0 now)) <*> Gen.list (Range.linear 0 4) genLocal <*> Gen.list (Range.linear 0 4) genService <*> Gen.element ["", "home"] <*> Gen.maybe genDrained
+
+genDrained :: Gen Drained
+genDrained = Drained "https://logs.island.example" <$> Gen.bytes (Range.singleton 32) <*> Gen.bytes (Range.singleton 1184)
 
 genService :: Gen Service
 genService = Service "10.20.0.2" <$> word <*> (("https://" <>) . (<> ".island.example") <$> word) <*> pure Nothing
@@ -63,6 +66,7 @@ prop_signed_candidates_reach_members_unchanged = withTests 20 $ property do
   [Endpoint (entry ^. #host) (fromIntegral (entry ^. #port)) | entry <- directory ^. #hubCandidates] === view.near
   [(entry ^. #address, entry ^. #name, entry ^. #url) | entry <- directory ^. #services] === [(service.address, service.name, service.url) | service <- view.services]
   directory ^. #hubName === view.hubName
+  fmap (\drain -> Drained (drain ^. #url) (drain ^. #x25519PublicKey) (drain ^. #kemPublicKey)) (directory ^. #maybe'logDrain) === view.drain
 
 prop_altered_candidates_are_refused :: Property
 prop_altered_candidates_are_refused = withTests 20 $ property do

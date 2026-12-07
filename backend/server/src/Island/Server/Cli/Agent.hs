@@ -9,6 +9,7 @@ import Data.Text qualified as T
 import Island.Server.Agent (runAgent)
 import Island.Server.Cli.Options (Pins (..), TunnelFlags, buildMachines, buildTunnel, installing, loaded, lockKeysOf, machineFlags, pinFlags, placementFlag, tunnelFlags)
 import Island.Server.Config (Agent (..), Machine (..), Range (..), Tunnel (..))
+import Island.Server.Drain (runDrain)
 import Island.Server.Env (Journal (..), stderrJournal)
 import Island.Server.Install (Placement, Unit (..), installUnit, required)
 import Island.Server.Kernel (netlinkWg)
@@ -40,6 +41,7 @@ data Installing = Installing
 
 data Command
   = Run FilePath
+  | Drain FilePath
   | Install Installing
 
 main :: IO ()
@@ -49,6 +51,7 @@ commands :: Parser Command
 commands =
   hsubparser
     ( command "run" (info (Run <$> strArgument (metavar "CONFIG")) (progDesc "Run the agent on the hub"))
+        <> command "drain" (info (Drain <$> strArgument (metavar "CONFIG")) (progDesc "Take members' sealed logs and hand them to the log store"))
         <> command "install" (info (Install <$> installing') (progDesc "Write the configuration and a hardened systemd unit, then start it"))
     )
  where
@@ -83,6 +86,7 @@ run = \case
   Run path -> loaded path \(config :: Agent) -> do
     for_ config.tunnel (bringUp config.interface >=> either (\problem -> stderrJournal.write (describeTunnelError problem) >> exitFailure) pure)
     runAgent config stderrJournal netlinkWg
+  Drain path -> loaded path runDrain
   Install flags -> installing (install flags)
 
 install :: Installing -> IO ()
@@ -124,6 +128,7 @@ install flags = do
           , services = Nothing
           , limited = Nothing
           , name = Nothing
+          , drain = Nothing
           }
   installUnit
     flags.placement

@@ -391,6 +391,17 @@ message Directory {
   repeated Candidate hub_candidates = 8;
   repeated Service services = 9;
   string hub_name = 10;
+  // Where members send their logs; only in the directory the hub serves
+  // itself.
+  LogDrain log_drain = 11;
+}
+
+message LogDrain {
+  string url = 1;
+  // The drain's X25519 key, 32 bytes, and its ML-KEM-768 encapsulation key,
+  // 1184 bytes.
+  bytes x25519_public_key = 2;
+  bytes kem_public_key = 3;
 }
 
 message Service {
@@ -686,4 +697,28 @@ message Endpoint {
   // What this peer carries: the island's subnet for the hub, the edge's island
   // address alone for the edge.
   repeated string allowed_ips = 5;
+}
+
+// Served by the hub's log drain, behind its public name and its island one,
+// to anyone: a batch counts only when it opens, which takes the sending
+// member's WireGuard key.
+service Logs {
+  rpc Ship(ShipRequest) returns (ShipResponse);
+}
+
+// A LogBatch sealed with ChaCha20-Poly1305, a random nonce first, under the
+// key HKDF-SHA256 derives from the ML-KEM secret of `kem_ciphertext` followed
+// by the X25519 agreement of the member's WireGuard key and the drain's, with
+// "island/v1 log ", then the member's public key, as its info.
+message ShipRequest {
+  string public_key = 1;
+  bytes kem_ciphertext = 2;
+  bytes sealed = 3;
+}
+
+message ShipResponse {}
+
+// Lines as the member's log keeps them, each starting with its time.
+message LogBatch {
+  repeated string lines = 1;
 }

@@ -15,10 +15,11 @@ import Data.Map.Strict qualified as Map
 import Data.ProtoLens.Labels ()
 import Data.Set qualified as Set
 import Data.Text qualified as T
+import Island.Core.Drain (membersText)
 import Island.Core.Dump (Endpoint, PeerState (..))
 import Island.Core.Peers (Wanted (..))
 import Island.Core.Roster (Admitted (..), admissible)
-import Island.Server.Config (Agent (..), Machine (..))
+import Island.Server.Config (Agent (..), AgentDrain (..), Machine (..))
 import Island.Server.Env (Clock (..), Journal (..), systemClock)
 import Island.Server.Lock (LockPrivate)
 import Island.Server.Pairs (publicFile, updatePairs)
@@ -92,4 +93,5 @@ reconcile hub members = do
       for_ [state.publicKey | state <- states, Set.notMember state.publicKey fixed, Set.notMember state.publicKey wanted] (hub.wg.removePeer interface >=> report)
       when (any (`Set.notMember` wanted) (Map.keys kept)) (updatePairs hub.pairLock hub.config.state "pairs" hub.pairs (Map.filterWithKey (\key _ -> Set.member key wanted)))
   publicFile hub.config.names (T.unlines [member.address <> " " <> name <> "." <> hub.config.domain | member <- members, name <- rights [admissible hub.trust.policy member]])
+  for_ hub.config.drain \drain -> publicFile drain.members (membersText [(member.publicKey, name) | member <- members, name <- rights [admissible hub.trust.policy member]])
   hub.journal.write ("the hub holds " <> T.pack (show (length members)) <> " members")

@@ -1,6 +1,7 @@
 module Island.Server.Sightings
   ( Sighting (..)
   , View (..)
+  , Drained (..)
   , signView
   , sightingsOf
   , verifyDirectory
@@ -30,7 +31,8 @@ import Island.Core.Mesh (partners)
 import Island.Core.Roster (Admitted (..), Roster (..), directoryBytes, rosterDigest)
 import Island.Core.WireGuard (Allowed)
 import Island.Server.Caller (addressOf)
-import Island.Server.Config (Agent (..), Machine (..), Service (..))
+import Island.Server.Config (Agent (..), AgentDrain (..), Machine (..), Service (..))
+import Island.Server.DrainFiles (drainPublic)
 import Island.Server.Env (Clock (..), systemClock)
 import Island.Server.Hub (Hub (..))
 import Island.Server.Kernel (localAddresses)
@@ -59,6 +61,14 @@ data View = View
   , near :: [Endpoint]
   , services :: [Service]
   , hubName :: T.Text
+  , drain :: Maybe Drained
+  }
+  deriving stock (Eq, Show)
+
+data Drained = Drained
+  { url :: T.Text
+  , agreement :: ByteString.ByteString
+  , kem :: ByteString.ByteString
   }
   deriving stock (Eq, Show)
 
@@ -77,6 +87,7 @@ signView private view = do
               & #hubCandidates .~ [defMessage & #host .~ candidate.host & #port .~ fromIntegral candidate.port | candidate <- view.near]
               & #services .~ [defMessage & #address .~ service.address & #name .~ service.name & #url .~ service.url | service <- view.services]
               & #hubName .~ view.hubName
+              & #maybe'logDrain .~ fmap (\drained -> defMessage & #url .~ drained.url & #x25519PublicKey .~ drained.agreement & #kemPublicKey .~ drained.kem) view.drain
               :: Wire.Directory
           )
   fmap (\signature -> defMessage & #directory .~ directory & #ed25519Signature .~ signature.ed25519 & #mlDsaSignature .~ signature.mlDsa) <$> sign private (directoryBytes directory)
@@ -113,6 +124,7 @@ viewOf hub held local services = do
   reported <- if local then Map.filter (\(_, _, at) -> now - at < 300) <$> readTVarIO hub.candidates else pure Map.empty
   addresses <- if local then fromRight [] <$> localAddresses hub.config.interface else pure []
   port <- if local then eitherToMaybe <$> hub.wg.listenPort hub.config.interface else pure Nothing
+  drain <- if local then maybe (pure Nothing) drainedOf hub.config.drain else pure Nothing
   let declared = Set.fromList [machine.publicKey | machine <- hub.config.machines, machine.publicKey /= hub.config.edge.publicKey]
       approved = Set.fromList (fmap (.publicKey) members) <> Set.intersection declared (Map.keysSet reported)
       seen =
@@ -132,7 +144,10 @@ viewOf hub held local services = do
         ]
       (version, digest) = maybe (0, mempty) (\verified -> (verified.roster.version, rosterDigest (verified.signed ^. #roster))) held
       near = foldMap (\at -> candidatesOf (islandOf hub.config) (fromIntegral at) addresses) port
-  pure View{issued = now, seen, version, digest, hub = endpoint, heard, near, services, hubName = fromMaybe "" hub.config.name}
+  pure View{issued = now, seen, version, digest, hub = endpoint, heard, near, services, hubName = fromMaybe "" hub.config.name, drain}
+
+drainedOf :: AgentDrain -> IO (Maybe Drained)
+drainedOf configured = fmap (\(agreement, kem) -> Drained{url = configured.url, agreement, kem}) <$> drainPublic configured.keys
 
 sightingOf :: Map.Map T.Text ([Endpoint], ByteString.ByteString, Integer) -> T.Text -> Endpoint -> Sighting
 sightingOf reported publicKey endpoint = case Map.lookup publicKey reported of

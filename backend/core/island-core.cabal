@@ -49,6 +49,7 @@ library
         Island.Core.Address
         Island.Core.Authority
         Island.Core.Candidate
+        Island.Core.Drain
         Island.Core.Dump
         Island.Core.EdgeFilter
         Island.Core.Enum
@@ -80,6 +81,7 @@ library
         extra,
         memory,
         text,
+        time,
         transformers
 
 test-suite island-core-test
@@ -99,7 +101,8 @@ test-suite island-core-test
         hedgehog,
         island-core,
         memory,
-        text
+        text,
+        time
 
 test-suite island-core-netlink-test
     import:           lang

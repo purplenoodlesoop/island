@@ -15,8 +15,7 @@ module Island.Server.Sightings
 import Control.Applicative ((<|>))
 import Control.Concurrent.STM (TVar, atomically, modifyTVar', readTVarIO)
 import Data.ByteString qualified as ByteString
-import Data.Either (fromRight)
-import Data.Either.Extra (eitherToMaybe)
+import Data.Either.Extra (eitherToMaybe, fromRight)
 import Data.Foldable (find)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)

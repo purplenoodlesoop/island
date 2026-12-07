@@ -101,8 +101,7 @@ test-suite island-core-test
         hedgehog,
         island-core,
         memory,
-        text,
-        time
+        text
 
 test-suite island-core-netlink-test
     import:           lang
@@ -161,3 +160,17 @@ test-suite island-core-ssh-test
         hedgehog,
         island-core,
         text
+
+test-suite island-core-drain-test
+    import:           lang
+    type:             exitcode-stdio-1.0
+    hs-source-dirs:   test
+    main-is:          Drain.hs
+    ghc-options:      -threaded
+    default-extensions: TemplateHaskell
+    build-depends:
+        base,
+        containers,
+        hedgehog,
+        island-core,
+        time

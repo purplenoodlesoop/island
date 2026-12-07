@@ -19,7 +19,7 @@ import Data.Time (UTCTime (..), fromGregorian)
 import Hedgehog
 import Island.Core.Drain (Labels (..), Push (..), Stream (..), drainLabel, drainSecret)
 import Island.Core.Keys (seal)
-import Island.Server.Drain (DrainKeys, Shipping (..), drainKeys, shipWith)
+import Island.Server.Ship (DrainKeys, Shipping (..), drainKeys, shipWith)
 import Island.Server.DrainFiles (drainPublic)
 import Island.Server.Env (Journal (..))
 import Island.Server.Kem (Encapsulated (..), encapsulate)

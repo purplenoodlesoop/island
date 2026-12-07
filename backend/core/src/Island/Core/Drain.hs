@@ -11,6 +11,7 @@ module Island.Core.Drain
   , keptFor
   ) where
 
+import Control.Applicative ((<|>))
 import Data.Aeson (ToJSON)
 import Data.ByteString qualified as ByteString
 import Data.Map.Strict qualified as Map
@@ -52,7 +53,9 @@ keptFor :: NominalDiffTime
 keptFor = 6 * nominalDay
 
 stampOf :: T.Text -> Maybe UTCTime
-stampOf line = zonedTimeToUTC <$> iso8601ParseM (T.unpack (T.takeWhile (/= ' ') line))
+stampOf line = (zonedTimeToUTC <$> iso8601ParseM stamp) <|> iso8601ParseM stamp
+ where
+  stamp = T.unpack (T.takeWhile (/= ' ') line)
 
 pushOf :: T.Text -> UTCTime -> [T.Text] -> Push
 pushOf device now said =

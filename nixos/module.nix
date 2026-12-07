@@ -186,6 +186,24 @@ let
         name
         ;
       edgeKeyFile = cfg.agent.edgePresharedKeyFile;
+      drain =
+        if cfg.agent.drain.enable then
+          {
+            inherit (cfg.agent.drain) url;
+            keys = "/var/lib/island-drain";
+            members = "/var/lib/island-drain-members/members";
+          }
+        else
+          null;
+    }
+  );
+
+  drainConfig = pkgs.writeText "island-drain.json" (
+    builtins.toJSON {
+      host = "127.0.0.1";
+      inherit (cfg.agent.drain) port loki;
+      keys = "/var/lib/island-drain";
+      members = "/var/lib/island-drain-members/members";
     }
   );
 
@@ -533,6 +551,24 @@ in
         default = null;
         description = "The pre-shared key the host's WireGuard configuration gives the edge's peer. Rotations of the link to the edge derive from it, and the agent falls back to it when the link goes silent; without it the link is not rotated.";
       };
+      drain = {
+        enable = mkEnableOption "the log drain beside the agent, which takes members' sealed logs and hands them to Loki";
+        url = mkOption {
+          type = types.str;
+          example = "https://logs.island.example";
+          description = "Where members send their logs, as they reach the drain whether or not their tunnel is up; the agent signs it into the directory it serves them, with the drain's keys.";
+        };
+        port = mkOption {
+          type = types.port;
+          default = 7470;
+          description = "The drain's port on 127.0.0.1, which the host's proxy or tunnel serves at `url`.";
+        };
+        loki = mkOption {
+          type = types.str;
+          example = "http://127.0.0.1:3500/loki/api/v1/push";
+          description = "The Loki push endpoint the drain hands each opened batch to, its lines labelled with the member's name.";
+        };
+      };
     };
   };
 
@@ -740,9 +776,9 @@ in
           RuntimeDirectoryMode = "0700";
           RuntimeDirectoryPreserve = "yes";
           MemoryMax = "512M";
-          StateDirectory = "island-agent island-names";
+          StateDirectory = "island-agent island-names island-drain-members";
           StateDirectoryMode = "0700";
-          ExecStartPost = "${pkgs.coreutils}/bin/chmod 0755 /var/lib/island-names";
+          ExecStartPost = "${pkgs.coreutils}/bin/chmod 0755 /var/lib/island-names /var/lib/island-drain-members";
           AmbientCapabilities = [
             "CAP_NET_ADMIN"
             "CAP_NET_BIND_SERVICE"
@@ -750,6 +786,26 @@ in
           CapabilityBoundingSet = [
             "CAP_NET_ADMIN"
             "CAP_NET_BIND_SERVICE"
+          ];
+          Restart = "always";
+          RestartSec = 5;
+        };
+      };
+    })
+
+    (mkIf (cfg.agent.enable && cfg.agent.drain.enable) {
+      systemd.services.island-drain = {
+        description = "Take the island members' sealed logs and hand them to Loki";
+        wantedBy = [ "multi-user.target" ];
+        after = [ "network.target" ];
+        serviceConfig = hardening // {
+          ExecStart = "${cfg.agent.package}/bin/island-agent drain ${drainConfig}";
+          DynamicUser = true;
+          StateDirectory = "island-drain";
+          StateDirectoryMode = "0700";
+          RestrictAddressFamilies = [
+            "AF_INET"
+            "AF_INET6"
           ];
           Restart = "always";
           RestartSec = 5;

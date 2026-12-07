@@ -9,7 +9,9 @@ void main() {
   });
 
   test("the status comes from the trailer frame", () {
-    final trailer = latin1.encode("grpc-status: 7\r\ngrpc-message: not%20a%20member\r\n");
+    final trailer = latin1.encode(
+      "grpc-status: 7\r\ngrpc-message: not%20a%20member\r\n",
+    );
     final answer = [
       ...WebFrames.framed([1, 2]),
       0x80,

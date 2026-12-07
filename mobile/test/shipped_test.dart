@@ -24,10 +24,7 @@ void main() {
     expect(Shipped.unsent(log, shipped), [
       "2026-12-08T09:00:01Z tunnel tunnel: a link is silent",
     ]);
-    expect(
-      Shipped.unsent(log, Shipped.through(first, shipped)),
-      isEmpty,
-    );
+    expect(Shipped.unsent(log, Shipped.through(first, shipped)), isEmpty);
   });
 
   test("a line at the same moment as the last shipped one still goes", () {
@@ -46,9 +43,7 @@ void main() {
   });
 
   test("batches stay under the size and keep every line in order", () {
-    final lines = IList([
-      for (var at = 0; at < 300; at++) "${"x" * 1000} $at",
-    ]);
+    final lines = IList([for (var at = 0; at < 300; at++) "${"x" * 1000} $at"]);
     final batches = Shipped.batches(lines);
     expect(batches.length, greaterThan(1));
     expect(batches.expand((batch) => batch).toList(), lines.toList());

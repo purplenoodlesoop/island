@@ -565,6 +565,16 @@ and short-lived:
     minutes and signing them into the directory it answers with;
   - signs its own name, when the host gives it one
     (`services.island.agent.name`), into every directory;
+  - signs the log drain (`services.island.agent.drain`), its address and its
+    X25519 and ML-KEM keys, into the directory it serves itself, and keeps a
+    file of the members' public keys and names for it. The drain is its own
+    unit with its own user, on 127.0.0.1, which the host serves at the
+    drain's address: it opens a batch only under a member's key, labels the
+    lines with that member's name, keeps each line's own time (lines older
+    than six days, which the log store refuses, are dropped, and a time
+    ahead of the drain's clock is taken as now) and hands them to Loki. A
+    batch the log store does not take is answered `Unavailable`, so the app
+    sends it again;
   - signs the island's services (`services.island.agent.services`: each the
     island address of the member or machine serving it, a name and a URL, in
     order) into the directory it serves itself, never into the one the edge
@@ -710,7 +720,20 @@ Pure core first, tested on its own:
   extension each keep one in their app group container, and the app merges
   the extension's into its own when the log is read. On Linux the helper keeps that file for each
   user in `/var/lib/island-tunnel`, readable by root alone, and writes every
-  line to its journal too. **Copy log** puts it on the clipboard.
+  line to its journal too.
+- **Logs go home by themselves.** Every minute while island is on, the app
+  sends the lines its log has gained to the hub's log drain, at the address
+  home's own directory signs (`log_drain`) and the app keeps, so it reaches
+  the drain whether or not the tunnel is up. Each batch, at most 120 kB, is
+  sealed as `ShipRequest` describes: ML-KEM-768 to the drain's key together
+  with the X25519 agreement of the member's WireGuard key and the drain's, so
+  only the drain opens it and only a member could have made it. The request
+  does not name the member; the drain finds it by the key the batch opens
+  under, so whatever carries the request learns neither who sent it nor what
+  it says. The app keeps the time of the last line the drain took, and the
+  lines at that very moment, and sends only what is newer, so a line goes
+  once, after an outage too, as long as the log still holds it. Nothing on
+  the screen: no button, no prompt.
 - Works with Android's always-on VPN. On macOS the tunnel is started from the
   app; there are no on-demand rules.
 - **Distribution:**

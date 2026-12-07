@@ -63,7 +63,10 @@ final class Shipper {
         ..set("x-grpc-web", "1");
       call.add(WebFrames.framed(request.writeToBuffer()));
       final answer = await call.close().timeout(timeout);
-      final body = await answer.expand((chunk) => chunk).toList().timeout(timeout);
+      final body = await answer
+          .expand((chunk) => chunk)
+          .toList()
+          .timeout(timeout);
       final status = switch (answer.headers.value("grpc-status")) {
         final String code => (
           code: int.tryParse(code) ?? 2,

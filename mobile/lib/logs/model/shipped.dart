@@ -43,8 +43,9 @@ abstract class Shipped with _$Shipped {
 
   bool _before(Stamped entry) => switch (entry.at) {
     final DateTime seen when seen.isAfter(at) => true,
-    final DateTime seen when seen.isAtSameMomentAs(at) =>
-      !there.contains(entry.line),
+    final DateTime seen when seen.isAtSameMomentAs(at) => !there.contains(
+      entry.line,
+    ),
     _ => false,
   };
 
@@ -55,9 +56,18 @@ abstract class Shipped with _$Shipped {
         open: const IListConst<String>([]),
         size: 0,
       ),
-      (held, line) => held.open.isNotEmpty && held.size + line.length > batchBytes
-          ? (done: held.done.add(held.open), open: IList([line]), size: line.length)
-          : (done: held.done, open: held.open.add(line), size: held.size + line.length),
+      (held, line) =>
+          held.open.isNotEmpty && held.size + line.length > batchBytes
+          ? (
+              done: held.done.add(held.open),
+              open: IList([line]),
+              size: line.length,
+            )
+          : (
+              done: held.done,
+              open: held.open.add(line),
+              size: held.size + line.length,
+            ),
     );
     return filled.open.isEmpty ? filled.done : filled.done.add(filled.open);
   }

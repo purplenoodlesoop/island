@@ -20,22 +20,30 @@ extension WebFrames on List<int> {
     if (at + 5 > length) {
       return const IListConst([]);
     }
-    final size = ByteData.sublistView(Uint8List.fromList(sublist(at + 1, at + 5))).getUint32(0);
+    final size = ByteData.sublistView(
+      Uint8List.fromList(sublist(at + 1, at + 5)),
+    ).getUint32(0);
     final end = at + 5 + size;
     if (end > length) {
       return const IListConst([]);
     }
-    return _frames(end).insert(0, (trailer: this[at] & 0x80 != 0, body: sublist(at + 5, end)));
+    return _frames(end)
+        .insert(0, (trailer: this[at] & 0x80 != 0, body: sublist(at + 5, end)));
   }
 
   static WebStatus? _statusOf(List<int> body) {
     final fields = {
       for (final line in latin1.decode(body).split("\r\n"))
         if (line.indexOf(":") case final int at when at > 0)
-          line.substring(0, at).trim().toLowerCase(): line.substring(at + 1).trim(),
+          line.substring(0, at).trim().toLowerCase(): line
+              .substring(at + 1)
+              .trim(),
     };
     return switch (int.tryParse(fields["grpc-status"] ?? "")) {
-      final int code => (code: code, message: Uri.decodeComponent(fields["grpc-message"] ?? "")),
+      final int code => (
+        code: code,
+        message: Uri.decodeComponent(fields["grpc-message"] ?? ""),
+      ),
       null => null,
     };
   }

@@ -188,12 +188,11 @@ class Keeper {
   Future<void> keepHubEndpoint(String endpoint) =>
       store.write(key: _hubEndpoint, value: endpoint);
 
-  Future<LogDrain?> logDrain() async => switch (await store.read(
-    key: _logDrain,
-  )) {
-    final String kept => LogDrain.fromBuffer(base64Decode(kept)),
-    null => null,
-  };
+  Future<LogDrain?> logDrain() async =>
+      switch (await store.read(key: _logDrain)) {
+        final String kept => LogDrain.fromBuffer(base64Decode(kept)),
+        null => null,
+      };
 
   Future<void> keepLogDrain(LogDrain drain) =>
       store.write(key: _logDrain, value: base64Encode(drain.writeToBuffer()));

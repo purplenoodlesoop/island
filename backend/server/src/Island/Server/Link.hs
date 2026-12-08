@@ -6,7 +6,7 @@ module Island.Server.Link
   , rejoinEdge
   ) where
 
-import Control.Concurrent (MVar, newMVar, threadDelay, withMVar)
+import Control.Concurrent (MVar, modifyMVar, newMVar, threadDelay, withMVar)
 import Control.Concurrent.Async (concurrently_, mapConcurrently_)
 import Control.Concurrent.STM (TVar, atomically, newTVarIO, readTVarIO, writeTVar)
 import Control.Exception (IOException, fromException, throwIO, try)
@@ -20,7 +20,7 @@ import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
 import Island.Core.Dump (PeerState (..))
 import Island.Core.Keys (rotated)
-import Island.Core.Rejoin (rejoinProof)
+import Island.Core.Rejoin (rejoinIssued, rejoinProof)
 import Island.Core.Sampler (aliveAt, silentAfter)
 import Island.Server.Env (Clock (..), Journal (..), systemClock, trySync)
 import Island.Server.IslandService (EnrolmentClient (..), IslandClient (..))
@@ -53,6 +53,8 @@ data Enrolling = Enrolling
   { host :: T.Text
   , port :: Int
   , own :: T.Text
+  , issued :: MVar Integer
+  -- ^ The second the last rejoin was issued at, taken before it is sent, as the edge may take it though its answer is lost.
   }
 
 data Rotating = Rotating
@@ -193,10 +195,13 @@ rejoinEdge :: Journal -> Wg -> Link -> IO ()
 rejoinEdge journal wg link = for_ link.enrolment \enrolling -> do
   outcome <- trySync do
     now <- systemClock.now
-    proof <- either (throwIO . userError . show) pure (rejoinProof link.base enrolling.own now)
+    issued <- modifyMVar enrolling.issued \taken -> let next = rejoinIssued now taken in pure (next, next)
+    proof <- either (throwIO . userError . show) pure (rejoinProof link.base enrolling.own issued)
+    -- A call deadline (docs/reactive.md, clock 6): a connection that never completes is given up, not waited on;
+    -- the next network or wake event rejoins again.
     answered <- timeout 15_000_000 $ withEdge link.edgeward enrolling.host enrolling.port \transport -> do
       let remote = Rpc.client Rpc.defaultOptions{Rpc.deadline = Just (Rpc.seconds 10)} transport :: EnrolmentClient
-      void (remote.rejoin (defMessage & #publicKey .~ enrolling.own & #issuedUnix .~ fromIntegral now & #proof .~ proof))
+      void (remote.rejoin (defMessage & #publicKey .~ enrolling.own & #issuedUnix .~ fromIntegral issued & #proof .~ proof))
     maybe (throwIO (userError "the edge did not answer")) pure answered
     -- Restarted, not set in place, so the link handshakes on the base key at once, whatever it sent before.
     wg.restartPeer link.interface link.edgeKey link.base >>= either (throwIO . userError . T.unpack . describeWgError) pure

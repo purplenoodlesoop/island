@@ -8,6 +8,7 @@ import "package:island/follow/follower.dart";
 import "package:island/follow/keys.dart";
 import "package:island/follow/local.dart";
 import "package:island/follow/wake.dart";
+import "package:island/island/edge.dart";
 import "package:island/island/store/following.dart";
 import "package:island/island/store/sampler.dart";
 import "package:island/logs/model/shipped.dart";
@@ -265,6 +266,13 @@ void main() {
       await tester.pump();
       expect(scope.read(links), {"edge"}.toISet());
     });
+  });
+
+  test("two rejoins in one second are issued on two seconds", () {
+    expect(Edge.rejoinIssued(100, 0), 100);
+    expect(Edge.rejoinIssued(100, 100), 101);
+    expect(Edge.rejoinIssued(100, 101), 102);
+    expect(Edge.rejoinIssued(105, 101), 105);
   });
 }
 

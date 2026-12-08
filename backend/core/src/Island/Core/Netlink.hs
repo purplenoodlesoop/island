@@ -36,14 +36,20 @@ module Island.Core.Netlink
   , familyIdentifier
   , controlFamily
   , touched
+  , Facts
+  , noFacts
+  , learnFacts
   ) where
 
+import Control.Applicative ((<|>))
 import Data.Bits (shift, (.&.), (.|.))
 import Data.ByteString qualified as ByteString
 import Data.ByteString.Builder qualified as Builder
 import Data.ByteString.Lazy qualified as Lazy
+import Data.Either.Extra (eitherToMaybe)
 import Data.Foldable (find)
 import Data.Int (Int32, Int64)
+import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Word (Word16, Word32, Word8)
@@ -234,3 +240,45 @@ touched :: Message -> Maybe Word32
 touched message
   | message.kind `elem` [16, 17, 20, 21] && ByteString.length message.payload >= 8 = Just (fromIntegral (littleEndian (ByteString.take 4 (ByteString.drop 4 message.payload))))
   | otherwise = Nothing
+
+{- | What the network looks like, as far as a member reacts to it: each interface's up, running and carrier flags, and
+each address with the flags that say whether it can be used yet. Netlink repeats much that changes none of this, as
+the address it sends again whenever an IPv6 router advertisement refreshes a SLAAC address's lifetimes.
+-}
+data Facts = Facts
+  { links :: Map.Map Word32 Word32
+  , addresses :: Map.Map (Word32, ByteString.ByteString) Word8
+  }
+  deriving stock (Eq, Show)
+
+noFacts :: Facts
+noFacts = Facts{links = Map.empty, addresses = Map.empty}
+
+{- | Learns one rtnetlink message and says whether it changed a fact: an interface came or went, went up or down, gained
+or lost its carrier; an address was added or removed, or became usable or unusable (duplicate address detection,
+deprecation). Anything else, a lifetime refresh included, changes nothing.
+-}
+learnFacts :: Facts -> Message -> (Facts, Bool)
+learnFacts facts message = case message.kind of
+  16 | Just (index, flags) <- link -> settle facts{links = Map.insert index (flags .&. linkFlags) facts.links}
+  17 | Just (index, _) <- link -> settle facts{links = Map.delete index facts.links, addresses = Map.filterWithKey (\(at, _) _ -> at /= index) facts.addresses}
+  20 | Just (key, flags) <- address -> settle facts{addresses = Map.insert key (flags .&. addressFlags) facts.addresses}
+  21 | Just (key, _) <- address -> settle facts{addresses = Map.delete key facts.addresses}
+  _ -> (facts, False)
+ where
+  settle after = (after, after /= facts)
+  link = do
+    header <- exactly 16 message.payload
+    pure (fromIntegral (littleEndian (ByteString.take 4 (ByteString.drop 4 header))), fromIntegral (littleEndian (ByteString.take 4 (ByteString.drop 8 header))))
+  address = do
+    header <- exactly 8 message.payload
+    attributes <- eitherToMaybe (decodeAttributes (ByteString.drop 8 message.payload))
+    -- IFA_LOCAL is the address itself on point-to-point links, where IFA_ADDRESS is the peer's.
+    named <- lookupAttribute 2 attributes <|> lookupAttribute 1 attributes
+    let index = fromIntegral (littleEndian (ByteString.take 4 (ByteString.drop 4 header)))
+        prefix = ByteString.take 2 header
+    pure ((index, prefix <> named.payload), ByteString.index header 2)
+  -- IFF_UP, IFF_RUNNING, IFF_LOWER_UP.
+  linkFlags = 0x1 .|. 0x40 .|. 0x10000
+  -- IFA_F_DADFAILED, IFA_F_DEPRECATED, IFA_F_TENTATIVE.
+  addressFlags = 0x08 .|. 0x20 .|. 0x40

@@ -49,5 +49,16 @@ prop_a_rejoin_not_later_than_the_last_one_taken_is_refused = property do
   rejoin <- signed base member now
   checkRejoin base lastTaken now rejoin === if now > lastTaken then Right () else Left Replayed
 
+prop_rejoins_in_one_second_are_issued_on_seconds_the_edge_takes_each :: Property
+prop_rejoins_in_one_second_are_issued_on_seconds_the_edge_takes_each = property do
+  base <- forAll genKey
+  member <- forAll genKey
+  now <- forAll genNow
+  count <- forAll (Gen.int (Range.linear 2 5))
+  let issued = take count (iterate (rejoinIssued now) (rejoinIssued now 0))
+  rejoins <- traverse (signed base member) issued
+  let taken = scanl (\lastTaken rejoin -> either (const lastTaken) (const rejoin.issued) (checkRejoin base lastTaken now rejoin)) 0 rejoins
+  [checkRejoin base lastTaken now rejoin | (lastTaken, rejoin) <- zip taken rejoins] === replicate count (Right ())
+
 main :: IO ()
 main = defaultMain [checkParallel $$discover]

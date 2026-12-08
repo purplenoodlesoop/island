@@ -6,7 +6,7 @@ module Island.Server.MemberEvents
 import Control.Concurrent.Async (race)
 import Control.Concurrent.STM (TVar, atomically, check, modifyTVar', newTVarIO, orElse, readTVar, readTVarIO, registerDelay, writeTVar)
 import Control.Exception (throwIO)
-import Control.Monad (forever, unless)
+import Control.Monad (forever, unless, when)
 import Data.Either (isRight)
 import Data.Foldable (fold, for_)
 import Data.ProtoLens (defMessage)
@@ -22,7 +22,7 @@ import Island.Server.IslandService (IslandClient (..))
 import Island.Server.Kem (decapsulate, keyPair)
 import Island.Server.Lock (LockPublic (..), Signature (..), verify)
 import Island.Server.MachineEvents (quietFor)
-import Island.Server.Neighbours (Mesh (..), adopt, currentKey, handshakeOf, identityKey, meet, rollBack)
+import Island.Server.Neighbours (Mesh (..), adopt, changedBy, currentKey, handshakeOf, identityKey, meet, rollBack)
 import Island.Server.Sampler (Sampler, heard, listen)
 import Island.Server.Tagged (briefly, calling)
 import Lens.Family2 ((&), (.~), (^.))
@@ -38,8 +38,9 @@ watchMembers mesh edgeKey sampler again news = for_ mesh.remote \remote -> forev
   opened <- systemClock.now
   let stream = calling remote "WatchMembers" Nothing \watched -> watched.watchMembers defMessage \message -> do
         atomically (modifyTVar' served (+ 1))
-        meet mesh message
-        atomically (writeTVar news True)
+        -- A heartbeat that changes nothing is no news (changedBy).
+        fresh <- changedBy mesh.tables (meet mesh message)
+        when fresh (atomically (writeTVar news True))
   outcome <- race (atomically (readTVar again >>= check)) (race (quietFor 75 served) (trySync stream))
   closed <- systemClock.now
   healthy <- (> 0) <$> readTVarIO served

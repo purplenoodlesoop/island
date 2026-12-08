@@ -303,15 +303,31 @@ in
           line = machine.succeed(f"journalctl -u {unit} -o short-unix | grep 'roster version {version} accepted' | head -1").split()
           return float(line[0])
 
+      # The VMs' clocks are not one clock: each is read against the test driver's, best of five reads by round trip,
+      # and a time on it is moved onto the driver's. The offset is known to within half the round trip, so the lag
+      # asserted below is the most it can be.
+      def clock_of(machine):
+          reads = []
+          for _ in range(5):
+              before = time.time()
+              there = float(machine.succeed("date +%s.%N"))
+              after = time.time()
+              reads.append((after - before, there - (before + after) / 2))
+          trip, offset = min(reads)
+          return offset, trip / 2
+
       with subtest("a roster change reaches every member within 1 s of the hub taking it"):
           hub.succeed(roster("/root/lock", f"rename --public-key '{laptop_key}' --name 'Laptop Three'"))
           version = hub.succeed("journalctl -u island-agent | grep -o 'roster version [0-9]* accepted' | tail -1 | grep -o '[0-9][0-9]*'").strip()
-          taken = accepted_at(hub, "island-agent", version)
+          hub_offset, hub_error = clock_of(hub)
+          taken = accepted_at(hub, "island-agent", version) - hub_offset
           for machine in [member, laptop]:
               machine.wait_until_succeeds(f"journalctl -u island-follow | grep -q 'roster version {version} accepted'", timeout=10)
-              lag = accepted_at(machine, "island-follow", version) - taken
-              print(f"{machine.name} took roster version {version} {lag:.3f} s after the hub")
-              assert lag <= 1, f"{machine.name} took the roster {lag:.3f} s after the hub"
+              offset, error = clock_of(machine)
+              lag = accepted_at(machine, "island-follow", version) - offset - taken
+              most = lag + error + hub_error
+              print(f"{machine.name} took roster version {version} {lag:.3f} s after the hub (at most {most:.3f} s, clocks read to within {error + hub_error:.3f} s)")
+              assert most <= 1, f"{machine.name} took the roster up to {most:.3f} s after the hub"
 
       def psk(peer):
           return f"$(wg show island preshared-keys | grep -F '{peer}' | cut -f2)"

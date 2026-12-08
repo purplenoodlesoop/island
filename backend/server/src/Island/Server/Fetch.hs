@@ -40,6 +40,7 @@ fetchSmall (Fetcher manager) source
   | Just path <- T.stripPrefix "file://" source =
       either (Left . Unreachable . T.pack . show) limited <$> try @IOException (withFile (T.unpack path) ReadMode (`ByteString.hGetSome` (answerLimit + 1)))
   | "https://" `T.isPrefixOf` source =
+      -- A call's deadline (docs/reactive.md, clock 6): a source that does not answer in time is reported too slow.
       timeout 10_000_000 (try @HttpException asked) >>= \case
         Nothing -> pure (Left TooSlow)
         Just (Left failure) -> pure (Left (Unreachable (T.pack (show failure))))

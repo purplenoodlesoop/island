@@ -117,6 +117,8 @@ confirmed device caller reason = case device.pkcheck of
               , "polkit.message"
               , reason
               ]
+        -- A deadline the owner sets (docs/reactive.md, clock 6): the password prompt waits five minutes for them, then the
+        -- request is refused rather than left open.
         outcome <- timeout 300_000_000 (try @IOException (readProcessWithExitCode tool (fmap T.unpack arguments) ""))
         pure case outcome of
           Just (Right (ExitSuccess, _, _)) -> Right ()

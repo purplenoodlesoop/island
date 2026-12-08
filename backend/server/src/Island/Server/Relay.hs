@@ -30,6 +30,9 @@ import Lens.Family2 ((&), (.~), (^.))
 import Peculiar.Rpc qualified as Rpc
 import Proto.Island.V1.Island qualified as Wire
 
+{- | A call's deadline (docs/reactive.md, clock 6): how long the edge waits for the other side of a relayed pairing to
+answer before it gives the call up; the caller pairs again on its next event.
+-}
 answerWithin :: Int
 answerWithin = 10_000_000
 

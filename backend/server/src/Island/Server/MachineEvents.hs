@@ -20,7 +20,7 @@ import Island.Core.Streams (reopenAfter, reopensAtOnce)
 import Island.Server.Catchup (catchUp)
 import Island.Server.Env (Clock (..), Journal (..), systemClock, trySync)
 import Island.Server.HubService (HubClient (..), withHub, withHubWatching)
-import Island.Server.Neighbours (Mesh (..), Tables (..), prune, rollBack)
+import Island.Server.Neighbours (Mesh (..), Tables (..), changedBy, prune, rollBack)
 import Island.Server.Reach (choose, locate, offering, route)
 import Island.Server.Roster (Verified (..))
 import Island.Server.Sampler (Listener, Sampler, heard, listen)
@@ -38,12 +38,15 @@ watchDirectory mesh sampler changed news = forever do
   offered <- offering mesh
   served <- newTVarIO (0 :: Int)
   opened <- systemClock.now
-  let taken signed =
-        locate mesh signed >>= traverse_ \directory -> do
-          held <- readTVarIO mesh.tables.roster
-          when (maybe 0 (.roster.version) held < directory ^. #rosterVersion) do
-            trySync (catchUp mesh.trust mesh.journal mesh.hub mesh.remote mesh.tables.roster) >>= either (\failure -> mesh.journal.write ("the roster was not read: " <> T.pack (show failure))) pure
-          atomically (writeTVar news True)
+  let taken signed = do
+        fresh <-
+          changedBy mesh.tables $
+            locate mesh signed >>= traverse_ \directory -> do
+              held <- readTVarIO mesh.tables.roster
+              when (maybe 0 (.roster.version) held < directory ^. #rosterVersion) do
+                trySync (catchUp mesh.trust mesh.journal mesh.hub mesh.remote mesh.tables.roster) >>= either (\failure -> mesh.journal.write ("the roster was not read: " <> T.pack (show failure))) pure
+        -- A heartbeat that changes nothing is no news (changedBy).
+        when fresh (atomically (writeTVar news True))
       stream = uncurry withHubWatching mesh.hub \hub -> hub.watchDirectory (defMessage & #candidates .~ offered & #start .~ mesh.tables.start) \response -> atomically (modifyTVar' served (+ 1)) >> taken (response ^. #directory)
       once = uncurry withHub mesh.hub \hub -> hub.directory (defMessage & #candidates .~ offered & #start .~ mesh.tables.start) >>= taken . (^. #directory)
   outcome <- race (atomically (readTVar changed >>= check)) (race (quiet served) (trySync stream))
@@ -84,7 +87,8 @@ keepRouting :: Mesh -> Listener -> TVar Bool -> IO ()
 keepRouting mesh = keepRoutingWith mesh (const (prune mesh >> route mesh >> choose mesh >> rollBack mesh))
 
 {- | keepRouting with the pass given. The pass is told whether what woke it could make a failed call succeed: news in
-the directory, or a link coming alive.
+the directory or the members stream (what changes the tables, not a heartbeat: changedBy), a network change, or a link
+coming alive.
 -}
 keepRoutingWith :: Mesh -> (Bool -> IO ()) -> Listener -> TVar Bool -> IO ()
 keepRoutingWith mesh pass listener news = go True

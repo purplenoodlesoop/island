@@ -70,6 +70,15 @@ Chain, at once, in order:
 No silence threshold, no time bit, no retry ladder in the way. If the device
 cannot reach the edge at all, it reacts again on the next network event.
 
+On Android the same callbacks also choose which network WireGuard's own
+sockets go out of, bound again whenever the choice changes: a validated
+network with a direct route to a peer's endpoint first (home's Wi-Fi while
+home's endpoint is on it), otherwise the best network, validated and then
+unmetered. GoBackend only protects its sockets from the tunnel, so unbound they
+follow the system's default network, which may be mobile data while the phone
+is on home's Wi-Fi, and home's handshakes are then answered where home never
+sees them.
+
 ### Edge: `Enrolment.Rejoin`
 
 ```
@@ -90,6 +99,10 @@ member; it sets the member's peer key to the base at once and journals it. The
 rotation that follows moves the link off the base as now. This replaces
 `healMembers`' time-bit flipping; its backstop is the base key after 10
 minutes of silence with no rejoin.
+
+A member issues each rejoin one second past its last one when two fall in the
+same second (a network change right after a start), so the edge's replay rule
+never refuses the second of them.
 
 ### Home's directory: `Hub.WatchDirectory`
 
@@ -156,10 +169,10 @@ network event, a link coming alive, a directory naming the peer. The
 - Pure core: the sampler's transition function; the rejoin proof and its
   replay rules; the directory's change detection (what counts as news for a
   given member).
-- VM: **a member that sleeps wakes whole**: the member VM is paused for 10
-  minutes while the edge rotates, then resumed with a wake event; its links to
-  the edge and home handshake, and a ping to home answers, within 5 s. Today it
-  takes minutes.
+- VM: **a member that sleeps wakes whole**: the member VM is paused for 11
+  minutes (past the edge's 10-minute backstop) while the edge rotates, then
+  resumed with a wake event; its links to the edge and home handshake, and a
+  ping to home answers, within 5 s. Today it takes minutes.
 - VM: a roster change reaches every member within 1 s of the hub taking it.
 - VM: the existing tests keep passing with every interval that is not a
   policy above removed.

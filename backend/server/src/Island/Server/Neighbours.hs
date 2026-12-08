@@ -18,6 +18,7 @@ module Island.Server.Neighbours
   , publicOf
   , handshakes
   , report
+  , changedBy
   ) where
 
 import Control.Applicative ((<|>))
@@ -285,3 +286,28 @@ setPsk :: Mesh -> T.Text -> T.Text -> Maybe Endpoint -> IO ()
 setPsk mesh peer key endpoint = do
   report mesh (mesh.wg.setKey mesh.interface peer key)
   for_ endpoint \at -> report mesh (mesh.wg.setEndpoint mesh.interface peer at (Just 5))
+
+{- | Runs what a directory or a members message brings, and says whether it changed anything routing or pairing read. A
+message that changes none of it, as a stream's heartbeat, is no news: it wakes neither pass and gives no failed pairing a
+try before an event that could make it succeed, or its backstop.
+-}
+changedBy :: Tables -> IO () -> IO Bool
+changedBy tables handled = do
+  before <- atomically held
+  handled
+  (/= before) <$> atomically held
+ where
+  held = do
+    roster <- fmap (.roster.version) <$> readTVar tables.roster
+    pairs <- readTVar tables.pairs
+    endpoints <- readTVar tables.endpoints
+    candidates <- readTVar tables.candidates
+    seen <- readTVar tables.observed
+    starts <- readTVar tables.starts
+    pending <- readTVar tables.pending
+    confirmed <- readTVar tables.confirmed
+    restarts <- readTVar tables.restarts
+    left <- readTVar tables.left
+    taken <- readTVar tables.taking
+    routed <- readTVar tables.routed
+    pure (roster, pairs, endpoints, candidates, seen, (starts, pending, confirmed, restarts, left), (taken, routed))

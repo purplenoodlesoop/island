@@ -261,12 +261,18 @@ class Edge {
     }
   }
 
+  /// The second a rejoin is issued at: now, or one past the last one when that
+  /// was this same second or later. The edge takes each second once per member
+  /// (a replay guard), so two events in one second, as a network change right
+  /// after a start, would otherwise have the second rejoin refused.
+  static int rejoinIssued(int now, int last) => now > last ? now : last + 1;
+
   static Future<void> rejoin(
     Deployment at,
     String publicKey,
     String base,
+    int issued,
   ) async {
-    final issued = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final channel = pinned(at, at.host, at.port);
     try {
       await EnrolmentClient(channel).rejoin(

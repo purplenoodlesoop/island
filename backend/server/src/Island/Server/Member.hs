@@ -5,7 +5,7 @@ module Island.Server.Member
   , follow
   ) where
 
-import Control.Concurrent (threadDelay)
+import Control.Concurrent (newMVar, threadDelay)
 import Control.Concurrent.Async (mapConcurrently_, race)
 import Control.Concurrent.STM (atomically, check, newTVarIO, readTVar, writeTVar)
 import Control.Exception (throwIO)
@@ -30,7 +30,7 @@ import Island.Server.Roster (checkTrust)
 import Island.Server.Sampler (keepSampling, listen, newSampler)
 import Island.Server.Tagged (Edgeward (..), Remote (..))
 import Island.Server.Trust (trustOf)
-import Island.Server.Wg (Wg (..), describeWgError)
+import Island.Server.Wg (Wg (..), describeWgError, serialized)
 import System.FilePath ((</>))
 
 data Flags = Flags
@@ -106,12 +106,15 @@ followOnce journal Following{..} = do
   Pinned{..} <- pinnedOf pins
   either (throwIO . userError . T.unpack) pure (checkTrust trusting.lockKeys trusting.recoveryKey trusting.rosterDigest)
   own <- netlinkWg.ownKey interface >>= either (throwIO . userError . T.unpack . describeWgError) pure
+  -- The loops below change the same peers; one change at a time, so a restarted peer undoes no other loop's change.
+  kernel <- (`serialized` netlinkWg) <$> newMVar ()
+  issued <- newMVar 0
   tables <- newTables
   let remote = Remote{host, port, base = edgeBase, edgeward}
-      link = Link{interface, edgeKey, coordinator = host, port, every, base = edgeBase, baseIsFallback = True, pending = Nothing, edgeward, enrolment = (\(at, on) -> Enrolling{host = at, port = on, own}) <$> enrolAt}
+      link = Link{interface, edgeKey, coordinator = host, port, every, base = edgeBase, baseIsFallback = True, pending = Nothing, edgeward, enrolment = (\(at, on) -> Enrolling{host = at, port = on, own, issued}) <$> enrolAt}
       trust = trustOf trusting
       hub = (trusting.hubAddress, trusting.deliverPort)
-      mesh = Mesh{journal, wg = netlinkWg, interface, own, hubKey, remote = Just remote, signing, trust, hub, fixed = [hubKey, edgeKey], island = islandWith trusting.hubAddress prefix, machines, limited = mempty, tables}
+      mesh = Mesh{journal, wg = kernel, interface, own, hubKey, remote = Just remote, signing, trust, hub, fixed = [hubKey, edgeKey], island = islandWith trusting.hubAddress prefix, machines, limited = mempty, tables}
   sampler <- newSampler
   changed <- newTVarIO False
   news <- newTVarIO False
@@ -122,18 +125,19 @@ followOnce journal Following{..} = do
   routeNews <- newTVarIO False
   pairNews <- newTVarIO False
   -- A network change or a wake from sleep: home's directory stream and the edge's members stream are opened again
-  -- with what is true now, and home is paired with at once. Rejoining the edge is the link's own reaction to them.
-  let event = atomically (writeTVar changed True >> writeTVar membersAgain True >> writeTVar hubAgain True)
+  -- with what is true now, home is paired with at once, and a failed neighbour pairing is tried again. Rejoining the
+  -- edge is the link's own reaction to them.
+  let event = atomically (writeTVar changed True >> writeTVar membersAgain True >> writeTVar hubAgain True >> writeTVar news True)
       -- What woke the pass could make a failed pairing succeed, so it is tried now rather than at its backstop.
       retried hopeful = when hopeful (atomically (writeTVar tables.failures Map.empty))
-  rejoinEdge journal netlinkWg link
+  rejoinEdge journal kernel link
   either Just (const Nothing)
     <$> race
       (maybe (forever (threadDelay maxBound)) (movedFrom tables.roster) descriptor)
       ( mapConcurrently_
           id
           [ keepSampling systemClock journal netlinkWg interface sampler
-          , keepRotating systemClock journal netlinkWg sampler link
+          , keepRotating systemClock journal kernel sampler link
           , onNetworkEvents journal event
           , onResume journal event
           , watchMembers mesh edgeKey sampler membersAgain news

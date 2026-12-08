@@ -16,14 +16,22 @@ const rejoinAsked = Event<String>(debugLabel: "rejoinAsked");
 const edgeRejoined = Event<String>(debugLabel: "edgeRejoined");
 
 class Rejoiner {
-  const Rejoiner();
+  Rejoiner();
+
+  /// The second the last rejoin was issued at, taken before it is sent: the
+  /// edge may have taken it even when its answer was lost.
+  var _issued = 0;
 
   Future<bool> rejoin(StoreAcc<Object?> ctx) async {
     final at = ctx.read(deployment);
     final own = ctx.read(ownKey);
     if (ctx.read(held) case HeldMember(:final edgeBase)
         when at != null && own != null) {
-      await Edge.rejoin(at, own, edgeBase);
+      _issued = Edge.rejoinIssued(
+        DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        _issued,
+      );
+      await Edge.rejoin(at, own, edgeBase, _issued);
       edgeRekeyed(ctx, edgeBase);
       edgeRejoined(ctx, edgeBase);
       return true;
@@ -33,7 +41,7 @@ class Rejoiner {
 }
 
 final rejoiner = Store<Rejoiner>.accum(
-  (_) => const Rejoiner(),
+  (_) => Rejoiner(),
   debugLabel: "rejoiner",
 );
 

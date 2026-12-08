@@ -50,7 +50,9 @@ exchange channel kind flags payload = do
   number <- atomicModifyIORef' channel.counter \current -> (current + 1, current)
   outcome <-
     try @IOException
-      ( timeout 5_000_000 do
+      ( -- A call's deadline (docs/reactive.md, clock 6): the kernel answers at once, so a request it never answers is
+        -- given up as a failure rather than waited on.
+        timeout 5_000_000 do
           sendAll channel.socket (encodeMessage Message{kind, flags = flags .|. requestFlag, sequence = number, port = 0, payload})
           collect number []
       )
@@ -90,7 +92,9 @@ transact :: Channel -> [Message] -> IO (Either NetlinkError ())
 transact channel messages = do
   outcome <-
     try @IOException
-      ( timeout 5_000_000 do
+      ( -- A call's deadline (docs/reactive.md, clock 6): the kernel answers at once, so a request it never answers is
+        -- given up as a failure rather than waited on.
+        timeout 5_000_000 do
           sendAll channel.socket (foldMap encodeMessage messages)
           settle (Set.fromList [message.sequence | message <- messages, message.flags .&. ackFlag /= 0])
       )

@@ -3,9 +3,11 @@ module Island.Server.Wg
   , WgError (..)
   , HasWg (..)
   , systemWg
+  , serialized
   , describeWgError
   ) where
 
+import Control.Concurrent (MVar, withMVar)
 import Control.Monad (void)
 import Data.Either.Extra (mapLeft)
 import Data.Map.Strict qualified as Map
@@ -45,6 +47,24 @@ data Wg = Wg
 
 class HasWg env where
   wg :: env -> Wg
+
+{- | One change to WireGuard at a time among the loops that share the lock. A restarted peer is read and then written
+back, so a change another loop made between the two (an endpoint, a route) would otherwise be undone.
+-}
+serialized :: MVar () -> Wg -> Wg
+serialized lock wg =
+  wg
+    { setPeer = \interface -> one . wg.setPeer interface
+    , removePeer = \interface -> one . wg.removePeer interface
+    , setKey = \interface key -> one . wg.setKey interface key
+    , restartPeer = \interface key -> one . wg.restartPeer interface key
+    , setRoute = \interface key -> one . wg.setRoute interface key
+    , clearRoute = \interface -> one . wg.clearRoute interface
+    , setEndpoint = \interface key endpoint -> one . wg.setEndpoint interface key endpoint
+    }
+ where
+  one :: IO a -> IO a
+  one = withMVar lock . const
 
 describeWgError :: WgError -> T.Text
 describeWgError = \case

@@ -4,6 +4,7 @@ module Island.Core.Rejoin
   , rejoinProof
   , checkRejoin
   , rejoinWindow
+  , rejoinIssued
   ) where
 
 import Crypto.Hash.Algorithms (SHA256)
@@ -46,3 +47,10 @@ checkRejoin base lastTaken now rejoin = do
     | abs (now - rejoin.issued) > rejoinWindow -> Left Stale
     | rejoin.issued <= lastTaken -> Left Replayed
     | otherwise -> Right ()
+
+{- | The second a member issues a rejoin at: now, or one past the last one when that was this same second or later.
+The edge takes each second once per member, so two events in one second, as a network change right after a start,
+would otherwise have the second rejoin refused as replayed.
+-}
+rejoinIssued :: Integer -> Integer -> Integer
+rejoinIssued now lastIssued = max now (lastIssued + 1)

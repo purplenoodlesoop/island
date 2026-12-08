@@ -10,11 +10,13 @@ import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.LocalSocket
 import android.net.LocalSocketAddress
+import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
 import android.os.PersistableBundle
 import android.os.SystemClock
 import android.security.keystore.KeyGenParameterSpec
@@ -377,11 +379,14 @@ object Island : Tunnel {
     private lateinit var edgeFile: File
     private var running: Config? = null
     private var bound: Int? = null
+    private var through: Network? = null
     private val executor = Executors.newSingleThreadExecutor()
     private val random = SecureRandom()
     private val kemHandles = AtomicLong()
     private val kemKeys = ConcurrentHashMap<Long, Kem>()
     private const val KEM_LIFETIME = 120_000L
+    // A call's deadline (docs/reactive.md, clock 6): wireguard-go answers its socket at once, so one that does not
+    // is given up and the change applied as a whole instead.
     private const val UAPI_TIMEOUT = 5000
     private val ZERO_KEY = "0".repeat(64)
     const val KEM_PUBLIC = 1184
@@ -422,6 +427,7 @@ object Island : Tunnel {
         executor.execute {
             if (plain.exists()) runCatching { saved.write(plain.readBytes()) }.onSuccess { plain.delete() }
         }
+        Underlay.watch(context) { why -> executor.execute { rebind(why) } }
         GoBackend.setAlwaysOnCallback {
             executor.execute {
                 runCatching {
@@ -475,9 +481,11 @@ object Island : Tunnel {
             if (port != wanted) IslandLog.record("tunnel", "listen port $wanted is taken: listening on $port instead")
             backend!!.setState(this, Tunnel.State.UP, if (port == wanted) config else Config.parse(text.replace(Regex("(?m)^ListenPort\\s*=.*$"), "ListenPort = $port").byteInputStream()))
             bound = port.takeIf { it != 0 }
+            through = null
             IslandLog.record("tunnel", if (previous == null) "started: $changes" else "applied the whole tunnel, every handshake starts again: $changes")
         }
         running = config
+        rebind(if (previous == null) "started" else "applied")
         saved.write(text.toByteArray())
         keepEdge(edge)
         return true
@@ -485,6 +493,7 @@ object Island : Tunnel {
 
     fun down() {
         running = null
+        through = null
         bound = null
         homeDns = null
         divertedTo = ""
@@ -495,6 +504,45 @@ object Island : Tunnel {
         keepEdge(null)
         filterEdge(null)
         IslandLog.record("tunnel", "stopped")
+    }
+
+    // WireGuard's sockets, bound to the network Underlay chooses: on every start,
+    // every change applied in place, and every network callback that changes the
+    // choice. GoBackend keeps the handle and the sockets to itself, so they are
+    // read through its private members (kept by consumer-rules.pro).
+    private fun rebind(why: String) {
+        runCatching { bindTo(why) }.onFailure { IslandLog.record("tunnel", "$why: WireGuard's sockets could not be bound: ${describe(it)}", true) }
+    }
+
+    private fun bindTo(why: String) {
+        val config = running ?: return
+        if (backend!!.getState(this) != Tunnel.State.UP) return
+        val choice = Underlay.choose(config.peers.mapNotNull { numeric(it) })
+        if (choice == null) {
+            IslandLog.record("tunnel", "$why: no network under the tunnel is known yet, WireGuard follows the system's default")
+            return
+        }
+        if (choice.network == through) return
+        val handle = GoBackend::class.java.getDeclaredField("currentTunnelHandle").apply { isAccessible = true }.getInt(backend)
+        if (handle < 0) return
+        val outcomes =
+            listOf("wgGetSocketV4", "wgGetSocketV6").mapNotNull { name ->
+                val fd = GoBackend::class.java.getDeclaredMethod(name, Int::class.javaPrimitiveType).apply { isAccessible = true }.invoke(null, handle) as Int
+                fd.takeIf { it >= 0 }?.let { socket ->
+                    runCatching { ParcelFileDescriptor.fromFd(socket).use { choice.network.bindSocket(it.fileDescriptor) } }
+                        .onFailure { IslandLog.record("tunnel", "binding WireGuard's ${name.takeLast(2)} socket failed: ${describe(it)}", true) }
+                        .isSuccess
+                }
+            }
+        if (outcomes.isEmpty() || outcomes.any { !it }) return
+        through = choice.network
+        IslandLog.record("tunnel", "$why: WireGuard goes out of network ${choice.network.networkHandle}, ${choice.why}")
+    }
+
+    private fun numeric(peer: Peer): InetAddress? {
+        val host = peer.endpoint.map { it.host }.orElse(null) ?: return null
+        if (!host.contains(':') && !host.all { it.isDigit() || it == '.' }) return null
+        return runCatching { InetAddress.getByName(host) }.getOrNull()
     }
 
     @JvmStatic

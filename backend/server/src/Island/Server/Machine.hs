@@ -3,7 +3,7 @@ module Island.Server.Machine
   , serveMachine
   ) where
 
-import Control.Concurrent (MVar, forkIO, newEmptyMVar, readMVar, tryPutMVar)
+import Control.Concurrent (MVar, forkIO, newEmptyMVar, newMVar, readMVar, tryPutMVar)
 import Control.Concurrent.STM (atomically, newTVarIO, writeTVar)
 import Control.Exception (throwIO)
 import Control.Monad (void)
@@ -27,6 +27,7 @@ import Island.Server.Roster (checkTrust)
 import Island.Server.Sampler (keepSampling, listen, newSampler, untilKeyed)
 import Island.Server.Serve (limited, running, stopSignal)
 import Island.Server.Trust (trustOf)
+import Island.Server.Wg (serialized)
 import Peculiar.Rpc qualified as Rpc
 
 data Serving = Serving
@@ -53,13 +54,16 @@ takePart journal serving stop network = do
   own <- untilKeyed journal netlinkWg serving.interface
   address <- maybe (throwIO (userError "this machine's WireGuard key is not among the network's machines")) (pure . (.address)) (find (\machine -> machine.publicKey == own) network.machines)
   tables <- newTables
+  -- Routing and the machine's own server change the same peers; one change at a time, so a restarted peer undoes no
+  -- other change.
+  kernel <- (`serialized` netlinkWg) <$> newMVar ()
   let port = fromIntegral network.deliverPort
       hub = (network.hubAddress, port)
       trust = trustOf trusting
       mesh =
         Mesh
           { journal
-          , wg = netlinkWg
+          , wg = kernel
           , interface = serving.interface
           , own
           , hubKey = network.hubKey
@@ -86,7 +90,8 @@ takePart journal serving stop network = do
     local
     [Rpc.serveEndpoints (limited local Rpc.defaultSettings{Rpc.host = address, Rpc.port = port}) [Rpc.endpoint (machineServer mesh)]]
     [ keepSampling systemClock journal netlinkWg serving.interface sampler
-    , onNetworkEvents journal (atomically (writeTVar changed True))
+    , -- A network change reopens home's directory stream with the new candidates, and could make a failed call succeed.
+      onNetworkEvents journal (atomically (writeTVar changed True >> writeTVar news True))
     , watchDirectory mesh sampler changed news
     , keepRouting mesh routing news
     , movedFrom tables.roster (encodeNetwork network) >>= \bytes -> writeIORef moved (Just bytes) >> void (tryPutMVar local ())

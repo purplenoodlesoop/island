@@ -173,6 +173,8 @@ class Sites(private val context: Context) : EventChannel.StreamHandler {
             .ifEmpty { "other" }
 
     private companion object {
+        // Settling (docs/reactive.md, clock 6): one network change comes as several callbacks within a moment, and
+        // the app should hear of it once, with the addresses as they settled, not once per callback.
         const val SETTLE = 300L
         const val SWEEP = 60_000L
     }

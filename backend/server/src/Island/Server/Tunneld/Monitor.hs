@@ -78,7 +78,7 @@ restore daemon each = do
   forgetDns daemon
   on <- wantedBy daemon.settings.state each.owner
   now <- getMonotonicTime
-  (next, delay) <- readIORef daemon.retry
+  (next, _) <- readIORef daemon.retry
   when (on && now >= next) do
     note daemon each.owner "tunnel" False "the tunnel's interface is gone while island is on: starting it again"
     outcome <- modifyMVar daemon.applied \held -> case held of
@@ -96,8 +96,8 @@ restore daemon each = do
         writeIORef daemon.failure Nothing
       Just (Left problem) -> do
         writeIORef daemon.failure (Just (describeApplyError problem))
-        note daemon each.owner "tunnel" True ("starting again failed, again in " <> T.pack (show (round delay :: Int)) <> " s: " <> describeApplyError problem)
-        writeIORef daemon.retry (now + delay, min 60 (delay * 2))
+        note daemon each.owner "tunnel" True ("starting again failed, again on the next network event or in " <> T.pack (show (round restoreBackstop :: Int)) <> " s: " <> describeApplyError problem)
+        writeIORef daemon.retry (now + restoreBackstop, restoreBackstop)
       Nothing -> pure ()
 
 watchLinks :: Daemon -> Applied -> Word32 -> IO ()
@@ -176,3 +176,9 @@ watchdog daemon = forever do
                 modifyIORef' daemon.links (Map.filterWithKey (\key _ -> key `elem` fmap (.publicKey) alone.peers))
                 pure (Just current{quick = alone, trimmed = True})
       other -> pure other
+
+{- | The restore chain's one backstop (docs/reactive.md, clock 5): a tunnel that failed to start again is tried again on
+the next network event (Events.changed clears the wait), and only otherwise once this many seconds later, logged.
+-}
+restoreBackstop :: Double
+restoreBackstop = 60

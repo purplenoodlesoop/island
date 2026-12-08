@@ -7,7 +7,7 @@ module Island.Server.Member
 
 import Control.Concurrent (threadDelay)
 import Control.Concurrent.Async (mapConcurrently_, race)
-import Control.Concurrent.STM (atomically, newTVarIO, writeTVar)
+import Control.Concurrent.STM (atomically, check, newTVarIO, readTVar, writeTVar)
 import Control.Exception (throwIO)
 import Control.Monad (forever, when)
 import Data.ByteString qualified as ByteString
@@ -118,6 +118,9 @@ followOnce journal Following{..} = do
   membersAgain <- newTVarIO False
   hubAgain <- newTVarIO False
   routing <- listen sampler
+  pairing <- listen sampler
+  routeNews <- newTVarIO False
+  pairNews <- newTVarIO False
   -- A network change or a wake from sleep: home's directory stream and the edge's members stream are opened again
   -- with what is true now, and home is paired with at once. Rejoining the edge is the link's own reaction to them.
   let event = atomically (writeTVar changed True >> writeTVar membersAgain True >> writeTVar hubAgain True)
@@ -135,7 +138,11 @@ followOnce journal Following{..} = do
           , onResume journal event
           , watchMembers mesh edgeKey sampler membersAgain news
           , watchDirectory mesh sampler changed news
-          , keepRoutingWith mesh (\hopeful -> route mesh >> choose mesh >> retried hopeful >> pairNeighbours mesh >> rollBack mesh) routing news
+          , -- News wakes both loops below. Pairing calls the neighbour or the edge, so it runs apart from routing,
+            -- which reads only local state and must follow a handshake at once.
+            forever (atomically (readTVar news >>= check >> writeTVar news False >> writeTVar routeNews True >> writeTVar pairNews True))
+          , keepRoutingWith mesh (const (route mesh >> choose mesh >> rollBack mesh)) routing routeNews
+          , keepRoutingWith mesh (\hopeful -> retried hopeful >> pairNeighbours mesh) pairing pairNews
           , keepPairedWithHub mesh signing every sampler hubAgain
           ]
       )

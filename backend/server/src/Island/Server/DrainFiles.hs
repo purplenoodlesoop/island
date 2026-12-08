@@ -1,16 +1,24 @@
+{-# LANGUAGE CPP #-}
+
 module Island.Server.DrainFiles
   ( drainPublic
   , watchDrain
   ) where
 
-import Control.Concurrent.STM (atomically, check, newTVarIO, readTVar, writeTVar)
 import Control.Exception (IOException, try)
-import Control.Monad (forever, void)
 import Data.ByteString qualified as ByteString
-import Data.ByteString.Char8 qualified as Char8
 import Data.Either.Extra (eitherToMaybe)
-import System.FilePath (dropTrailingPathSeparator, takeDirectory, (</>))
+import System.FilePath ((</>))
+#ifdef INOTIFY
+import Control.Concurrent.STM (atomically, check, newTVarIO, readTVar, writeTVar)
+import Control.Monad (forever, void)
+import Data.ByteString.Char8 qualified as Char8
+import System.FilePath (dropTrailingPathSeparator, takeDirectory)
 import System.INotify (EventVariety (..), addWatch, withINotify)
+#else
+import Control.Concurrent (threadDelay)
+import Control.Monad (forever)
+#endif
 
 drainPublic :: FilePath -> IO (Maybe (ByteString.ByteString, ByteString.ByteString))
 drainPublic directory = do
@@ -22,6 +30,7 @@ drainPublic directory = do
 drain unit writes them and announces nothing else. The directory may not exist yet, so its parent is watched too.
 -}
 watchDrain :: FilePath -> IO () -> IO ()
+#ifdef INOTIFY
 watchDrain directory react = do
   changed <- newTVarIO True
   let poke = const (atomically (writeTVar changed True))
@@ -32,3 +41,7 @@ watchDrain directory react = do
       atomically (readTVar changed >>= check >> writeTVar changed False)
       watch notify directory
       react
+#else
+-- Without inotify (the agent runs on Linux alone) the files are read once, at start.
+watchDrain _ react = react >> forever (threadDelay maxBound)
+#endif

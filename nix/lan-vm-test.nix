@@ -420,7 +420,9 @@ let
         for machine in [alpha, beta]:
             machine.wait_until_succeeds("journalctl -u island-follow | grep -q 'the roster names another network descriptor: following it'", timeout=120)
             machine.fail(f"[ \"$(sha256sum /root/network | cut -d' ' -f1)\" = '{held}' ]")
-        edge.wait_until_succeeds("journalctl -u island-coordinator | grep -q 'roster version'", timeout=60)
+        # The edge restarted, so the hub reopens its stream to it at its one backstop; the edge takes the roster then.
+        taken = hub.succeed("journalctl -u island-agent | grep -o 'roster version [0-9]* accepted' | tail -1 | grep -o '[0-9][0-9]*'").strip()
+        edge.wait_until_succeeds(f"journalctl -u island-coordinator | grep -q 'roster version {taken} admits'", timeout=60)
         edge.wait_until_succeeds(f"island-coordinator invite | awk '/^invite/ {{print $2}}' | grep -qv 'network={approved}'", timeout=60)
   '';
 

@@ -149,7 +149,6 @@ library
         entropy,
         extra,
         filepath,
-        hinotify,
         http-client,
         http-client-tls,
         http-types,
@@ -170,6 +169,11 @@ library
         time,
         tls,
         unix
+
+    -- inotify is Linux's: elsewhere the drain's key files are read once, at start.
+    if os(linux)
+        build-depends: hinotify
+        cpp-options:   -DINOTIFY
 
 test-suite island-server-test
     import:           lang

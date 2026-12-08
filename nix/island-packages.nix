@@ -126,7 +126,8 @@ let
       extra,
       filepath,
       hedgehog,
-      hinotify,
+      hinotify ? null,
+      stdenv,
       http-client,
       http-client-tls,
       http-types,
@@ -172,7 +173,6 @@ let
         entropy
         extra
         filepath
-        hinotify
         http-client
         http-client-tls
         http-types
@@ -193,7 +193,9 @@ let
         time
         tls
         unix
-      ];
+      ]
+      # inotify is Linux's: the agent, which watches the drain's key files with it, runs only there.
+      ++ lib.optional stdenv.hostPlatform.isLinux hinotify;
       libraryPkgconfigDepends = [ openssl ];
       executableHaskellDepends = [ base ];
       testHaskellDepends = [

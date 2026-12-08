@@ -77,6 +77,8 @@ object Termux {
             finish(context, receiver, answered, main, result, mapOf("missing" to "start", "errmsg" to failure.message))
             return
         }
+        // Clock 6 of docs/reactive.md: a call's deadline. Termux answers on its pending intent, and one that never
+        // comes is given up after 30 s so the call does not hang.
         main.postDelayed({ finish(context, receiver, answered, main, result, mapOf("missing" to "answer")) }, 30_000)
     }
 

@@ -46,6 +46,8 @@ keepCertified journal keeping = do
   setFileMode (keeping.state </> "users") 0o755
   forever do
     trySync (withHubAsRoot keeping.hub keeping.port (keepRound journal keeping)) >>= either (\failure -> journal.write ("the hub did not answer for SSH: " <> T.pack (show failure))) pure
+    -- Certificate freshness is policy, like key rotation: a certificate is short-lived, so it is renewed and the
+    -- revocation list read again every `every` seconds, whether or not anything changed.
     threadDelay (keeping.every * 1_000_000)
 
 data Round = Round

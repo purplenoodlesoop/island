@@ -26,7 +26,7 @@ import Island.Core.Dump (Endpoint, PeerState (..))
 import Island.Core.Peers (Wanted (..))
 import Island.Core.Roster (Admitted (..), Roster (..), admissible)
 import Island.Server.Config (Agent (..), AgentDrain (..), Machine (..))
-import Island.Server.DrainFiles (drainPublic)
+import Island.Server.DrainFiles (drainPublic, watchDrain)
 import Island.Server.Env (Clock (..), Journal (..), systemClock)
 import Island.Server.Lock (LockPrivate)
 import Island.Server.Pairs (publicFile, updatePairs)
@@ -122,10 +122,10 @@ readDrain :: IO (Maybe (ByteString.ByteString, ByteString.ByteString)) -> TVar (
 readDrain drain held = drain >>= \drained -> atomically (readTVar held >>= \before -> when (before /= drained) (writeTVar held drained))
 
 keepReadingDrain :: Hub -> IO ()
-keepReadingDrain hub = forever do
-  readDrain (maybe (pure Nothing) (drainPublic . (.keys)) hub.config.drain) hub.drainKeys
-  -- The drain's key files: the drain unit writes them and announces nothing, so they are read every 2 s.
-  threadDelay 2_000_000
+keepReadingDrain hub = case hub.config.drain of
+  Nothing -> readDrain (pure Nothing) hub.drainKeys >> forever (threadDelay maxBound)
+  -- The drain's key files are read when inotify says they changed, not on a clock.
+  Just drain -> watchDrain drain.keys (readDrain (drainPublic drain.keys) hub.drainKeys)
 
 publishInputs :: TVar [Admitted] -> TVar (Maybe Verified) -> TVar (Maybe (T.Text, Int)) -> TVar (Maybe (ByteString.ByteString, ByteString.ByteString)) -> STM ([Admitted], Maybe Word64, Maybe (T.Text, Int), Maybe (ByteString.ByteString, ByteString.ByteString))
 publishInputs members current endpoint drain = (,,,) <$> readTVar members <*> (fmap (.roster.version) <$> readTVar current) <*> readTVar endpoint <*> readTVar drain

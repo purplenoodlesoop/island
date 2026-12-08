@@ -546,11 +546,12 @@ and short-lived:
   event (or the two-minute pairing) tries again and only it arms a backstop
   again. A failed pairing with home is tried
   again likewise when either link comes alive, and at the next two-minute
-  pairing. The command-line member tries a failed pairing again after 5,
-  10, 20, 40 and then every 60 seconds until it succeeds.
+  pairing. The command-line member does the same: a failed pairing with a
+  neighbour is tried again on the next news in home's directory or link
+  coming alive, with one logged backstop a minute later.
 - **The command-line member** (`island follow`, used by the VM test) applies
   the apps' rules: neighbours only from a roster it verifies from a pinned
-  trust file or the network file its join saved, every endpoint only from the hub's signed directory. Started from a network file, it rejoins the edge on start, before pairing with home, and again a second after each burst of link or address changes the kernel reports (rtnetlink).
+  trust file or the network file its join saved, every endpoint only from the hub's signed directory. Started from a network file, it rejoins the edge on start, before pairing with home, and again a second after each burst of link or address changes the kernel reports (rtnetlink) and when logind sends `PrepareForSleep(false)` after a sleep. Like a machine it runs on events, not clocks: one WireGuard sampler, home's directory stream (`Hub.WatchDirectory`, opened again on every network event or wake), the edge's members stream (opened again likewise or when the link to the edge comes alive, and taken as gone after 75 s without a word), and a routing pass on each transition or piece of news. It pairs with home on the two-minute policy and at once on a wake, a network change or a silent link to home; it reads the roster when the directory's version is newer. A member asleep for longer than the edge's ten-minute backstop is whole within 5 s of waking (the VM test).
 - **Machines.** Links between the operator's machines keep the pre-shared keys
   written on each machine, which never crossed a network.
 
@@ -571,9 +572,8 @@ and short-lived:
   endpoints; what used to poll waits on those transitions, on netlink or
   on its stream, with at most one backstop timer per chain, which says in
   the log when it found something left to do (`docs/reactive.md`). The
-  command-line member reads its link to the edge through a sampler of its
-  own; its pairing with neighbours and its roll-back still read WireGuard
-  themselves, on their own timers, until the member is converted too.
+  command-line member keeps one sampler of its own, and its link to the
+  edge, its routing, its pairing and its roll-back all wait on it.
 - Picks the hub's peer by its public key and notices a change of the hub's
   endpoint at the sampler's next transition. Reading local kernel state is
   cheap; nothing is asked over the network. `WatchPeers` carries where the
@@ -644,8 +644,9 @@ and short-lived:
     a caller opens the stream again, with its new candidates, on every
     network event. `Hub.Directory` stays for the command line and for apps
     that predate the stream;
-  - reads the log drain's public key files every 2 s, since the drain
-    announces nothing when it writes them, and acts only when they changed;
+  - reads the log drain's public key files on start and whenever inotify
+    reports a change to them or their directory, since the drain announces
+    nothing else when it writes them, and acts only when they changed;
     endpoints and links come from the WireGuard sampler above;
   - signs its own name, when the host gives it one
     (`services.island.agent.name`), into every directory;

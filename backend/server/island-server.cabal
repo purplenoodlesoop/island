@@ -85,6 +85,7 @@ library
         Island.Server.MachinePairs
         Island.Server.MachineService
         Island.Server.Member
+        Island.Server.MemberEvents
         Island.Server.Messages
         Island.Server.Neighbours
         Island.Server.Network
@@ -148,6 +149,7 @@ library
         entropy,
         extra,
         filepath,
+        hinotify,
         http-client,
         http-client-tls,
         http-types,

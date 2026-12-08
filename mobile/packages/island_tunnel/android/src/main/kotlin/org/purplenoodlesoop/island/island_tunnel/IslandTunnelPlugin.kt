@@ -293,6 +293,7 @@ class IslandTunnelPlugin :
                 )
             }
         clipboard.setPrimaryClip(clip)
+        // Clock 6 of docs/reactive.md: a deadline the owner set, not a way to notice anything.
         main.postDelayed(
             {
                 runCatching {

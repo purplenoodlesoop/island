@@ -126,6 +126,7 @@ let
       extra,
       filepath,
       hedgehog,
+      hinotify,
       http-client,
       http-client-tls,
       http-types,
@@ -171,6 +172,7 @@ let
         entropy
         extra
         filepath
+        hinotify
         http-client
         http-client-tls
         http-types

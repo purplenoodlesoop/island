@@ -155,6 +155,8 @@ switch daemon each index home since = for_ daemon.resolver \tool -> do
 
 watchdog :: Daemon -> IO ()
 watchdog daemon = forever do
+  -- Stream liveness: the app speaks to the helper while it runs, so one that has not spoken for forgetAfter seconds, with
+  -- no event stream open, is gone and its neighbours are dropped. This looks at that once a minute at most.
   threadDelay (min 60 daemon.settings.forgetAfter * 1_000_000)
   now <- getMonotonicTime
   last' <- readIORef daemon.heard

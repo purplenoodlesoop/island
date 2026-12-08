@@ -150,6 +150,7 @@ in
       import json
       import re
       import shlex
+      import time
 
       start_all()
       edge.wait_for_unit("island-coordinator.service")
@@ -298,6 +299,20 @@ in
           hub.fail(roster("/root/lock", f"rename --public-key '{laptop_key}' --name member"))
           member.succeed(f"ping -c1 -W2 {laptop_address}")
 
+      def accepted_at(machine, unit, version):
+          line = machine.succeed(f"journalctl -u {unit} -o short-unix | grep 'roster version {version} accepted' | head -1").split()
+          return float(line[0])
+
+      with subtest("a roster change reaches every member within 1 s of the hub taking it"):
+          hub.succeed(roster("/root/lock", f"rename --public-key '{laptop_key}' --name 'Laptop Three'"))
+          version = hub.succeed("journalctl -u island-agent | grep -o 'roster version [0-9]* accepted' | tail -1 | grep -o '[0-9][0-9]*'").strip()
+          taken = accepted_at(hub, "island-agent", version)
+          for machine in [member, laptop]:
+              machine.wait_until_succeeds(f"journalctl -u island-follow | grep -q 'roster version {version} accepted'", timeout=10)
+              lag = accepted_at(machine, "island-follow", version) - taken
+              print(f"{machine.name} took roster version {version} {lag:.3f} s after the hub")
+              assert lag <= 1, f"{machine.name} took the roster {lag:.3f} s after the hub"
+
       def psk(peer):
           return f"$(wg show island preshared-keys | grep -F '{peer}' | cut -f2)"
 
@@ -348,6 +363,34 @@ in
           member.wait_until_succeeds("ping -c1 -W2 10.20.0.1", timeout=30)
           hub.succeed(f"journalctl -u island-agent --since @{hub_since} | grep -qF 'paired with {member_key}'")
           hub.fail(f"journalctl -u island-agent --since @{hub_since} | grep -q 'a pair offer from .* was refused'")
+
+      def handshake(machine, peer):
+          return int(machine.succeed(f"wg show island latest-handshakes | grep -F '{peer}' | cut -f2").strip() or "0")
+
+      with subtest("a member that sleeps wakes whole: its links to the edge and home handshake, and home answers, within 5 s"):
+          hub_link = edge.succeed(f"echo {psk('${hubKey}')}").strip()
+          laptop.send_monitor_command("stop")
+          # Eleven minutes: past the edge's ten-minute backstop, while the hub's link to the edge rotates on.
+          time.sleep(660)
+          edge.succeed(f"[ \"{psk('${hubKey}')}\" != '{hub_link}' ]")
+          laptop.send_monitor_command("cont")
+          woke = time.monotonic()
+          since = int(time.time())
+          # A waking machine reads the time from its clock chip; then logind says the sleep is over. The suspend itself
+          # fails in the VM (its virtio devices refuse it), and logind sends PrepareForSleep(false) all the same.
+          laptop.succeed(f"date -s @{since} > /dev/null && (systemctl suspend || true)")
+          laptop.send_monitor_command("system_wakeup")
+          laptop.wait_until_succeeds(
+              f"[ $(wg show island latest-handshakes | grep -F '${edgeKey}' | cut -f2) -ge {since} ]"
+              f" && [ $(wg show island latest-handshakes | grep -F '${hubKey}' | cut -f2) -ge {since} ]"
+              " && ping -c1 -W1 10.20.0.1",
+              timeout=5,
+          )
+          whole = time.monotonic() - woke
+          print(f"the laptop was whole {whole:.1f} s after waking")
+          assert whole <= 5, f"the laptop was whole only {whole:.1f} s after waking"
+          laptop.succeed(f"journalctl -u island-follow --since @{since} | grep -q 'rejoined the edge on the base key'")
+          assert handshake(edge, laptop_key) >= since
 
       with subtest("five wrong PINs close an invitation; a right PIN enrols a device that then waits"):
           quiet = edge.succeed("island-coordinator invite | awk '/^code/ {print $2}'").strip()

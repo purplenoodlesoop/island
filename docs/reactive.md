@@ -30,7 +30,9 @@ on time.
 2. **Key freshness.** Rotating the edge key and re-pairing are security
    policy: a recorded session is undone only up to the last fresh key. They
    stay on their 2-minute schedule, as a policy, never as a way to notice
-   anything.
+   anything. A machine's SSH certificates are short-lived for the same
+   reason, so the machine renews them, and reads the revocation list, on its
+   own schedule.
 3. **Stream liveness.** A long stream speaks every 20 s whether or not it has
    news (the grpc skill): a quiet stream is the only sign a peer is gone.
 4. **Directory freshness.** A signed directory is believed for five minutes;
@@ -39,8 +41,10 @@ on time.
    timer that fires only if the chain did not finish, says so in the log, and
    is far longer than the chain: the point is that it never fires.
 6. **Deadlines and settling.** A deadline the owner sets (a copied secret
-   leaves the clipboard after its time) and a burst of events settling into
-   one (the network's 0.3 s, the log's 2 s) are not ways to notice anything.
+   leaves the clipboard after its time), a call's deadline (a call that gets
+   no answer is given up, and the chain goes on at its next event) and a
+   burst of events settling into one (the network's 0.3 s, the log's 2 s)
+   are not ways to notice anything.
 
 Everything else in today's code that sleeps, polls or retries on a timer goes.
 

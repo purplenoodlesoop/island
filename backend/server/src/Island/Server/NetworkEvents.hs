@@ -2,6 +2,7 @@ module Island.Server.NetworkEvents
   ( onNetworkEvents
   , onRouteEvents
   , onInterfaceEvents
+  , onResume
   ) where
 
 import Control.Concurrent (threadDelay)
@@ -17,6 +18,7 @@ import Data.Text qualified as T
 import Data.Word (Word16, Word32)
 import Island.Core.Netlink (Message (..), ackFlag, decodeMessages, encodeMessage, requestFlag, touched)
 import Island.Server.Env (Journal (..))
+import Island.Server.Tunneld.Wake (onResume)
 import Network.Socket (Socket, SocketOption (..), close, setSocketOption, socket, pattern GeneralFamily, pattern Raw)
 import Network.Socket.ByteString (recv, sendAll)
 import System.Timeout (timeout)

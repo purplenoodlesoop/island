@@ -31,7 +31,7 @@ import Data.ProtoLens (defMessage)
 import Data.ProtoLens.Labels ()
 import Data.Set qualified as Set
 import Data.Text qualified as T
-import Island.Core.Candidate (Trial, chosen, observed, retryAfter)
+import Island.Core.Candidate (Trial, chosen, observed, retryBackstop)
 import Island.Core.Dump (Endpoint (..), PeerState (..))
 import Island.Core.Keys (answerBytes, answerProof, identityProof, offerDigest, offerProof, paired)
 import Island.Core.Roster (Admitted (..), Roster (..))
@@ -223,9 +223,8 @@ pairNeighbours mesh = do
     case outcome of
       Left failure -> do
         let failed = maybe 1 ((+ 1) . fst) (Map.lookup peer waiting)
-            wait = retryAfter failed
-        atomically (modifyTVar' mesh.tables.failures (Map.insert peer (failed, now + wait)))
-        mesh.journal.write ("pairing with a neighbour failed: " <> T.pack (show failure) <> "; trying again in " <> T.pack (show wait) <> " s")
+        atomically (modifyTVar' mesh.tables.failures (Map.insert peer (failed, now + retryBackstop)))
+        mesh.journal.write ("pairing with a neighbour failed: " <> T.pack (show failure) <> "; trying again on the next event, or in " <> T.pack (show retryBackstop) <> " s")
       Right () -> atomically do
         modifyTVar' mesh.tables.failures (Map.delete peer)
         modifyTVar' mesh.tables.restarts (Set.delete peer)

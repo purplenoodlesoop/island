@@ -159,9 +159,9 @@ prop_a_peer_that_starts_again_is_named = withTests 1 $ property do
   Candidate.introduced Map.empty after === []
   Candidate.restarted (Candidate.remembered (not . ByteString.null) before (Map.fromList [("phone", "")])) (Map.fromList [("phone", "five")]) === ["phone"]
 
-prop_a_failed_pairing_waits_longer_each_time :: Property
-prop_a_failed_pairing_waits_longer_each_time = withTests 1 $ property do
-  fmap Candidate.retryAfter [1 .. 7] === [5, 10, 20, 40, 60, 60, 60]
+prop_a_failed_pairing_has_one_backstop_not_a_ladder :: Property
+prop_a_failed_pairing_has_one_backstop_not_a_ladder = withTests 1 $ property do
+  Candidate.retryBackstop === 60
 
 prop_a_peer_the_hub_sees_at_another_address_is_named :: Property
 prop_a_peer_the_hub_sees_at_another_address_is_named = withTests 1 $ property do

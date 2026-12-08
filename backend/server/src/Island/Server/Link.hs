@@ -29,6 +29,7 @@ import Island.Server.NetworkEvents (onNetworkEvents)
 import Island.Server.Pinned (withEdge)
 import Island.Server.Sampler (Listener, Sampler (..), awaitPeer, keepSampling, listen, newSampler)
 import Island.Server.Tagged (Edgeward, Remote (..), briefly, calling)
+import Island.Server.Tunneld.Wake (onResume)
 import Island.Server.Wg (Wg (..), describeWgError)
 import Lens.Family2 ((&), (.~), (^.))
 import Peculiar.Rpc qualified as Rpc
@@ -86,7 +87,10 @@ keepRotating clock journal wg sampler link = do
   turn <- newMVar ()
   listener <- listen sampler
   let context = Rotating{clock, journal, wg, sampler, link, guard, turn}
-  mapConcurrently_ id [rotating context, guarding context listener, for_ link.enrolment \_ -> onNetworkEvents journal (withMVar turn \_ -> rejoinEdge journal wg link)]
+      rejoin = withMVar turn \_ -> rejoinEdge journal wg link
+  -- A network change or a wake from sleep rejoins the edge at once: the edge sets the base key, so the link handshakes
+  -- whatever was rotated, or reset by the edge's backstop, while this side could not answer.
+  mapConcurrently_ id [rotating context, guarding context listener, for_ link.enrolment \_ -> concurrently_ (onNetworkEvents journal rejoin) (onResume journal rejoin)]
 
 keepLinked :: Clock -> Journal -> Wg -> Link -> IO ()
 keepLinked clock journal wg link = do

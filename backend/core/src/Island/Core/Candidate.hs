@@ -16,7 +16,7 @@ module Island.Core.Candidate
   , roamed
   , restarted
   , introduced
-  , retryAfter
+  , retryBackstop
   , step
   , chosen
   , tryFor
@@ -175,8 +175,11 @@ restarted before after = Map.keys (Map.filter id (Map.intersectionWith (\old new
 introduced :: Map.Map T.Text ByteString.ByteString -> Map.Map T.Text ByteString.ByteString -> [T.Text]
 introduced before after = Map.keys (Map.filter id (Map.intersectionWith (\old new -> ByteString.null old && not (ByteString.null new)) before after))
 
-retryAfter :: Int -> Integer
-retryAfter failures = fromMaybe 60 (listToMaybe (drop (max 0 (failures - 1)) [5, 10, 20, 40, 60]))
+{- | A failed pairing with a neighbour is tried again on the next event that could make it succeed: news in home's
+directory, a link coming alive, a network change. This is the one backstop, logged, if none comes.
+-}
+retryBackstop :: Integer
+retryBackstop = 60
 
 step :: Integer -> Integer -> Maybe Ladder -> Maybe Trial -> Maybe Trial
 step now handshake wanted previous = case wanted of

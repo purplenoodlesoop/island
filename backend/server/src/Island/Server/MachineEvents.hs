@@ -1,11 +1,13 @@
 module Island.Server.MachineEvents
   ( watchDirectory
   , keepRouting
+  , keepRoutingWith
+  , quietFor
   ) where
 
 import Control.Concurrent.Async (race)
 import Control.Concurrent.STM (TVar, atomically, check, modifyTVar', newTVarIO, orElse, readTVar, readTVarIO, registerDelay, writeTVar)
-import Control.Monad (forever, unless, void, when)
+import Control.Monad (forever, unless, when)
 import Data.Foldable (traverse_)
 import Data.Map.Strict qualified as Map
 import Data.ProtoLens (defMessage)
@@ -40,7 +42,7 @@ watchDirectory mesh sampler changed news = forever do
         locate mesh signed >>= traverse_ \directory -> do
           held <- readTVarIO mesh.tables.roster
           when (maybe 0 (.roster.version) held < directory ^. #rosterVersion) do
-            trySync (catchUp mesh.trust mesh.journal mesh.hub Nothing mesh.tables.roster) >>= either (\failure -> mesh.journal.write ("the roster was not read: " <> T.pack (show failure))) pure
+            trySync (catchUp mesh.trust mesh.journal mesh.hub mesh.remote mesh.tables.roster) >>= either (\failure -> mesh.journal.write ("the roster was not read: " <> T.pack (show failure))) pure
           atomically (writeTVar news True)
       stream = uncurry withHubWatching mesh.hub \hub -> hub.watchDirectory (defMessage & #candidates .~ offered & #start .~ mesh.tables.start) \response -> atomically (modifyTVar' served (+ 1)) >> taken (response ^. #directory)
       once = uncurry withHub mesh.hub \hub -> hub.directory (defMessage & #candidates .~ offered & #start .~ mesh.tables.start) >>= taken . (^. #directory)
@@ -64,27 +66,41 @@ watchDirectory mesh sampler changed news = forever do
 
 -- | Stream liveness: the hub speaks at least every liveness seconds, so three times that in silence means it is gone.
 quiet :: TVar Int -> IO ()
-quiet served = do
+quiet = quietFor (3 * liveness)
+
+-- | Returns once the counter has not moved for the given seconds: a stream that stopped speaking.
+quietFor :: Integer -> TVar Int -> IO ()
+quietFor seconds served = do
   seen <- readTVarIO served
-  timer <- registerDelay (fromIntegral (3 * liveness) * 1_000_000)
+  timer <- registerDelay (fromIntegral seconds * 1_000_000)
   spoke <- atomically ((True <$ (readTVar served >>= check . (/= seen))) `orElse` (False <$ (readTVar timer >>= check)))
-  when spoke (quiet served)
+  when spoke (quietFor seconds served)
 
 {- | Re-routes when the sampler publishes a transition or the directory brings news. The only waits are deadlines the
-tables hold: a candidate's trial running out, and a new key that no handshake followed; neither is a fixed interval.
+tables hold: a candidate's trial running out, a new key that no handshake followed, and a failed pairing's one
+backstop; none is a fixed interval.
 -}
 keepRouting :: Mesh -> Listener -> TVar Bool -> IO ()
-keepRouting mesh listener news = forever do
-  atomically (writeTVar news False)
-  -- Read before the pass, so a deadline the pass left standing is always still ahead of it.
-  now <- systemClock.now
-  trySync (prune mesh >> route mesh >> choose mesh >> rollBack mesh) >>= either (mesh.journal.write . T.pack . show) pure
-  trials <- readTVarIO mesh.tables.trials
-  pending <- readTVarIO mesh.tables.pending
-  let due = [at | at <- fmap (dueOf now) (Map.elems trials) <> [moment + 181 - now | (_, moment, _) <- Map.elems pending], at > 0]
-  deadline <- case due of
-    [] -> newTVarIO False
-    first : rest -> registerDelay (fromIntegral (foldr min first rest) * 1_000_000)
-  atomically (void (heard listener) `orElse` (readTVar news >>= check) `orElse` (readTVar deadline >>= check))
+keepRouting mesh = keepRoutingWith mesh (const (prune mesh >> route mesh >> choose mesh >> rollBack mesh))
+
+{- | keepRouting with the pass given. The pass is told whether what woke it could make a failed call succeed: news in
+the directory, or a link coming alive.
+-}
+keepRoutingWith :: Mesh -> (Bool -> IO ()) -> Listener -> TVar Bool -> IO ()
+keepRoutingWith mesh pass listener news = go True
  where
+  go hopeful = do
+    atomically (writeTVar news False)
+    -- Read before the pass, so a deadline the pass left standing is always still ahead of it.
+    now <- systemClock.now
+    trySync (pass hopeful) >>= either (mesh.journal.write . T.pack . show) pure
+    trials <- readTVarIO mesh.tables.trials
+    pending <- readTVarIO mesh.tables.pending
+    failures <- readTVarIO mesh.tables.failures
+    let due = [at | at <- fmap (dueOf now) (Map.elems trials) <> [moment + 181 - now | (_, moment, _) <- Map.elems pending] <> [retry - now | (_, retry) <- Map.elems failures], at > 0]
+    deadline <- case due of
+      [] -> newTVarIO False
+      first : rest -> registerDelay (fromIntegral (foldr min first rest) * 1_000_000)
+    woken <- atomically ((any revives <$> heard listener) `orElse` (True <$ (readTVar news >>= check)) `orElse` (False <$ (readTVar deadline >>= check)))
+    go woken
   dueOf now trial = trial.since + (if trial.index >= length trial.ladder.tries then restFor else tryFor) - now

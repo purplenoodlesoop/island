@@ -251,7 +251,8 @@ rollBack mesh = do
     when (handshake <= at && now - at > 180) do
       atomically (modifyTVar' mesh.tables.pending (Map.delete peer))
       unless (peer == mesh.hubKey) (atomically (modifyTVar' mesh.tables.pairs (Map.insert peer previous)))
-      setPsk mesh peer previous Nothing
+      -- Restarted, not set in place: a handshake sent on the rolled-back key would hold the next one for five seconds.
+      report mesh (mesh.wg.restartPeer mesh.interface peer previous)
       mesh.journal.write ("no handshake followed the new key with " <> peer <> "; back to the previous one")
 
 handshakeOf :: Mesh -> T.Text -> IO Integer

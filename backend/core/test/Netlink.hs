@@ -35,6 +35,7 @@ peerReport =
     <*> Gen.maybe destination
     <*> Gen.integral (Range.linear 0 4_000_000_000)
     <*> Gen.list (Range.linear 0 4) allowed
+    <*> Gen.word16 Range.linearBounded
 
 deviceReport :: Gen DeviceReport
 deviceReport = DeviceReport <$> Gen.maybe (bytes 32) <*> Gen.maybe (bytes 32) <*> Gen.maybe (Gen.word16 Range.linearBounded) <*> Gen.list (Range.linear 0 5) peerReport
@@ -70,7 +71,7 @@ prop_split_dumps_merge = property do
   report <- forAll deviceReport
   peer <- forAll peerReport
   more <- forAll (Gen.list (Range.linear 1 4) allowed)
-  let withAllowed entries = PeerReport{publicKey = peer.publicKey, presharedKey = peer.presharedKey, endpoint = peer.endpoint, handshake = peer.handshake, allowed = entries}
+  let withAllowed entries = PeerReport{publicKey = peer.publicKey, presharedKey = peer.presharedKey, endpoint = peer.endpoint, handshake = peer.handshake, allowed = entries, keepalive = peer.keepalive}
       withPeers peers = DeviceReport{publicKey = report.publicKey, privateKey = report.privateKey, listenPort = report.listenPort, peers = report.peers <> peers}
       whole = withPeers [withAllowed (peer.allowed <> more)]
       first = withPeers [peer]
@@ -118,3 +119,21 @@ prop_subnets_mask = withTests 1 $ property do
   (subnetOf Allowed{address = v4 [10, 20, 0, 3], prefix = 24}).address === v4 [10, 20, 0, 0]
   (subnetOf Allowed{address = v4 [10, 20, 31, 3], prefix = 20}).address === v4 [10, 20, 16, 0]
   (subnetOf Allowed{address = v4 [10, 20, 31, 3], prefix = 32}).address === v4 [10, 20, 31, 3]
+
+prop_a_restarted_peer_is_removed_and_added_again_as_it_was_with_the_new_key :: Property
+prop_a_restarted_peer_is_removed_and_added_again_as_it_was_with_the_new_key = property do
+  peer <- forAll peerReport
+  key <- forAll (bytes 32)
+  case restartedPeer peer key of
+    [gone, back] -> do
+      gone.remove === True
+      gone.publicKey === peer.publicKey
+      back.remove === False
+      back.publicKey === peer.publicKey
+      back.presharedKey === Just key
+      back.endpoint === peer.endpoint
+      back.allowed === Just peer.allowed
+      back.keepalive === (if peer.keepalive == 0 then Nothing else Just peer.keepalive)
+    other -> do
+      annotateShow other
+      failure

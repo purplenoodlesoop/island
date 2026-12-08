@@ -94,6 +94,15 @@ netlinkWg =
         pure (change key (Just psk) Nothing Nothing (Just [address]))
     , removePeer = \interface key -> kernel (updating interface (decodeKey key <&> \decoded -> (peerUpdate decoded){remove = True}))
     , setKey = \interface key psk -> kernel (updating interface (change <$> decodeKey key <*> fmap Just (decodeKey psk) <*> pure Nothing <*> pure Nothing <*> pure Nothing))
+    , restartPeer = \interface key psk -> kernel do
+        device <- deviceOf interface
+        case (,) <$> decodeKey key <*> decodeKey psk of
+          Left failure -> pure (Left failure)
+          Right (decoded, secret) -> case device of
+            Left failure -> pure (Left failure)
+            Right report -> case filter (\peer -> peer.publicKey == decoded) report.peers of
+              peer : _ -> updateDevice (deviceUpdate interface (restartedPeer peer secret))
+              [] -> updateDevice (deviceUpdate interface [change decoded (Just secret) Nothing Nothing Nothing])
     , setRoute = \interface key address -> kernel (updating interface (change <$> decodeKey key <*> pure Nothing <*> pure Nothing <*> pure Nothing <*> fmap (Just . pure) (islandAddress address)))
     , clearRoute = \interface key -> kernel (updating interface (change <$> decodeKey key <*> pure Nothing <*> pure Nothing <*> pure Nothing <*> pure (Just [])))
     , setEndpoint = \interface key endpoint keepalive -> kernel do

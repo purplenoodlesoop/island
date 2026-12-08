@@ -31,6 +31,8 @@ data Wg = Wg
   , setPeer :: T.Text -> Wanted -> IO (Either WgError ())
   , removePeer :: T.Text -> T.Text -> IO (Either WgError ())
   , setKey :: T.Text -> T.Text -> T.Text -> IO (Either WgError ())
+  , restartPeer :: T.Text -> T.Text -> T.Text -> IO (Either WgError ())
+  -- ^ Sets the key by removing the peer and adding it again as it was, so a handshake starts at once on the new key.
   , setRoute :: T.Text -> T.Text -> T.Text -> IO (Either WgError ())
   , clearRoute :: T.Text -> T.Text -> IO (Either WgError ())
   , setEndpoint :: T.Text -> T.Text -> Endpoint -> Maybe Int -> IO (Either WgError ())
@@ -74,6 +76,12 @@ systemWg binary scratch =
           pure (void result)
     , removePeer = \interface key -> void <$> run ["set", interface, "peer", key, "remove"]
     , setKey = \interface key psk ->
+        withTempFile scratch "psk" \path handle -> do
+          hPutStr handle (T.unpack psk)
+          hClose handle
+          void <$> run ["set", interface, "peer", key, "preshared-key", T.pack path]
+    , -- The command line has no single call that removes and adds a peer, so here the key is set in place.
+      restartPeer = \interface key psk ->
         withTempFile scratch "psk" \path handle -> do
           hPutStr handle (T.unpack psk)
           hClose handle

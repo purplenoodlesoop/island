@@ -198,5 +198,6 @@ rejoinEdge journal wg link = for_ link.enrolment \enrolling -> do
       let remote = Rpc.client Rpc.defaultOptions{Rpc.deadline = Just (Rpc.seconds 10)} transport :: EnrolmentClient
       void (remote.rejoin (defMessage & #publicKey .~ enrolling.own & #issuedUnix .~ fromIntegral now & #proof .~ proof))
     maybe (throwIO (userError "the edge did not answer")) pure answered
-    wg.setKey link.interface link.edgeKey link.base >>= either (throwIO . userError . T.unpack . describeWgError) pure
+    -- Restarted, not set in place, so the link handshakes on the base key at once, whatever it sent before.
+    wg.restartPeer link.interface link.edgeKey link.base >>= either (throwIO . userError . T.unpack . describeWgError) pure
   journal.write (either (("the edge was not rejoined: " <>) . T.pack . show) (const "rejoined the edge on the base key") outcome)

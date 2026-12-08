@@ -140,7 +140,10 @@ adopt mesh peer previous key = do
   proven <- Map.lookup peer <$> readTVarIO mesh.tables.confirmed
   for_ (proven <|> previous) \old -> atomically (modifyTVar' mesh.tables.pending (Map.alter (\held -> Just (maybe old (\(kept, _, _) -> kept) held, now, key)) peer))
   if peer == mesh.hubKey
-    then setPsk mesh peer key Nothing
+    then -- Restarted, not set in place: a handshake already sent on the previous key (a pairing just before a sleep, or
+    -- one a moment ago) would otherwise hold the next for WireGuard's five-second retry. The link to home handshakes
+    -- at once on the new key, as it would at its next rekey anyway.
+      report mesh (mesh.wg.restartPeer mesh.interface peer key)
     else do
       atomically (modifyTVar' mesh.tables.pairs (Map.insert peer key))
       install mesh peer

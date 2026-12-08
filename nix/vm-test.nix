@@ -385,6 +385,9 @@ in
 
       with subtest("a member that sleeps wakes whole: its links to the edge and home handshake, and home answers, within 5 s"):
           hub_link = edge.succeed(f"echo {psk('${hubKey}')}").strip()
+          # A real sleep freezes the processes and thaws them on a clock already right again. The VM's clock is set
+          # only after it runs on, so the member is frozen around the pause, as the kernel would freeze it.
+          laptop.succeed("systemctl freeze island-follow.service")
           laptop.send_monitor_command("stop")
           # Eleven minutes: past the edge's ten-minute backstop, while the hub's link to the edge rotates on.
           time.sleep(660)
@@ -392,9 +395,10 @@ in
           laptop.send_monitor_command("cont")
           woke = time.monotonic()
           since = int(time.time())
-          # A waking machine reads the time from its clock chip; then logind says the sleep is over. The suspend itself
-          # fails in the VM (its virtio devices refuse it), and logind sends PrepareForSleep(false) all the same.
-          laptop.succeed(f"date -s @{since} > /dev/null && (systemctl suspend || true)")
+          # A waking machine reads the time from its clock chip and thaws its processes; then logind says the sleep is
+          # over. The suspend itself fails in the VM (its virtio devices refuse it), and logind sends
+          # PrepareForSleep(false) all the same.
+          laptop.succeed(f"date -s @{since} > /dev/null && systemctl thaw island-follow.service && (systemctl suspend || true)")
           laptop.send_monitor_command("system_wakeup")
           laptop.wait_until_succeeds(
               f"[ $(wg show island latest-handshakes | grep -F '${edgeKey}' | cut -f2) -ge {since} ]"

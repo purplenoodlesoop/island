@@ -1,7 +1,7 @@
 name: island
 description: "island: a private WireGuard network with a coordinator of its own."
 publish_to: none
-version: 0.2.6+8
+version: 0.3.0+9
 
 environment:
   sdk: ^3.13.0

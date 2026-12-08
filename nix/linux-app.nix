@@ -28,7 +28,7 @@ let
 
   app = pkgs.flutter.buildFlutterApplication {
     pname = "island";
-    version = "0.2.6";
+    version = "0.3.0";
     src = source;
     pubspecLock = lib.importJSON ../mobile/pubspec.lock.json;
     buildInputs = [ pkgs.libsecret ] ++ scannerLibraries;

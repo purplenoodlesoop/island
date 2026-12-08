@@ -242,17 +242,20 @@ rollBack mesh = do
   waiting <- readTVarIO mesh.tables.pending
   seen <- handshakes mesh
   known <- readTVarIO mesh.tables.confirmed
+  -- A key to home is installed by restarting the peer, which clears its handshake, so a handshake in the very second
+  -- of the pairing followed the new key. A neighbour's key is set in place, where only a later second proves it.
+  let followed peer handshake at = handshake > at || peer == mesh.hubKey && handshake > 0 && handshake == at
   for_ seen \(peer, handshake) -> do
     key <- currentKey mesh peer
     let after = case Map.lookup peer waiting of
-          Just (_, at, expected) -> handshake > at && key == Just expected
+          Just (_, at, expected) -> followed peer handshake at && key == Just expected
           Nothing -> Map.notMember peer known && handshake > 0 && now - handshake < 120
     when after do
       for_ key (atomically . modifyTVar' mesh.tables.confirmed . Map.insert peer)
       atomically (modifyTVar' mesh.tables.pending (Map.delete peer))
   for_ (Map.toList waiting) \(peer, (previous, at, _)) -> do
     handshake <- handshakeOf mesh peer
-    when (handshake <= at && now - at > 180) do
+    when (not (followed peer handshake at) && now - at > 180) do
       atomically (modifyTVar' mesh.tables.pending (Map.delete peer))
       unless (peer == mesh.hubKey) (atomically (modifyTVar' mesh.tables.pairs (Map.insert peer previous)))
       -- Restarted, not set in place: a handshake sent on the rolled-back key would hold the next one for five seconds.

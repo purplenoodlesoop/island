@@ -110,7 +110,8 @@ rollBackOnce hub = do
   for_ states \state -> for_ (either (const Nothing) (Map.lookup state.publicKey) keys) \key -> do
     proven <- Map.lookup state.publicKey <$> readTVarIO hub.confirmed
     let after = case Map.lookup state.publicKey waiting of
-          Just (_, at, expected) -> state.latestHandshake > at && key == expected
+          -- The same second counts: a member restarts its link on a new key, so it handshakes within the second it was answered.
+          Just (_, at, expected) -> state.latestHandshake >= at && key == expected
           Nothing -> null proven && state.latestHandshake > 0 && now - state.latestHandshake < 120
     when after do
       when (proven /= Just key) (updatePairs hub.pairLock hub.config.state "confirmed" hub.confirmed (Map.insert state.publicKey key))
@@ -118,7 +119,7 @@ rollBackOnce hub = do
   for_ (Map.toList waiting) \(peer, seen@(fallback, at, _)) -> do
     let handshake = maybe 0 (.latestHandshake) (find (\state -> state.publicKey == peer) states)
     unchanged <- (== Just seen) . Map.lookup peer <$> readTVarIO hub.pending
-    when (handshake <= at && now - max at hub.started > 180 && unchanged) do
+    when (handshake < at && now - max at hub.started > 180 && unchanged) do
       hub.wg.setKey hub.config.interface peer fallback >>= either (hub.journal.write . describeWgError) pure
       updatePairs hub.pairLock hub.config.state "pairs" hub.pairs (Map.insert peer fallback)
       keepPending hub.pairLock hub.config.state hub.pending (Map.update (\held -> if held == seen then Nothing else Just held) peer)

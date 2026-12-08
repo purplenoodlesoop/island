@@ -61,6 +61,10 @@ void main() {
       (Scope scope) => networkChanged(scope, const IListConst(["10.0.0.2"])),
     ),
     ("the tunnel starting", (Scope scope) => tunnelStarted(scope)),
+    (
+      "the system saying the tunnel is connected",
+      (Scope scope) => systemRead(scope, (state: TunnelState.connected)),
+    ),
   ]) {
     test("$name rejoins, pairs, reopens the directory, ships logs", () async {
       final (:scope, :steps) = chain();
@@ -70,6 +74,27 @@ void main() {
       expect(steps, ["rejoin", "pair", "directory", "logs"]);
     });
   }
+
+  test(
+    "a tunnel the system brings back connected, as after an upgrade replaced "
+    "its extension, runs the start chain again; staying connected does not",
+    () async {
+      final (:scope, :steps) = chain();
+      addTearDown(scope.dispose);
+      systemRead(scope, (state: TunnelState.connected));
+      await pumpEventQueue();
+      systemRead(scope, (state: TunnelState.connected));
+      await pumpEventQueue();
+      expect(steps, ["rejoin", "pair", "directory", "logs"]);
+      steps.clear();
+      systemRead(scope, (state: TunnelState.disconnected));
+      await pumpEventQueue();
+      expect(steps, isEmpty);
+      systemRead(scope, (state: TunnelState.connected));
+      await pumpEventQueue();
+      expect(steps, ["rejoin", "pair", "directory", "logs"]);
+    },
+  );
 
   test("nothing runs while island is off", () async {
     final (:scope, :steps) = chain();

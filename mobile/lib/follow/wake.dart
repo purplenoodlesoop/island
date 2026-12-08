@@ -9,6 +9,7 @@ import "package:island/island/edge.dart";
 import "package:island/island/model/held.dart";
 import "package:island/island/store/sampler.dart";
 import "package:island/logs/store/shipping.dart";
+import "package:island_tunnel/island_tunnel.dart";
 
 const chainAsked = Event<String>(debugLabel: "chainAsked");
 const rejoinAsked = Event<String>(debugLabel: "rejoinAsked");
@@ -56,6 +57,7 @@ final wakeChain = Store<void>.accum((ctx) {
   }
 
   ISet<String> alive = const ISetConst({});
+  TunnelState? state;
   ctx
     ..on(ctx.dispose, (_) async* {
       await changes.cancel();
@@ -68,6 +70,18 @@ final wakeChain = Store<void>.accum((ctx) {
     })
     ..on(tunnelStarted, (_) async* {
       chainAsked(ctx, "the tunnel started");
+    })
+    ..on(systemRead, (read) async* {
+      final before = state;
+      state = read.state;
+      // A tunnel the system started, not the app: one already connected when
+      // the app starts, or one the system brought back after replacing the
+      // extension in an upgrade. It runs on the keys it was saved with, so the
+      // start chain runs for it as for any start.
+      if (read.state == TunnelState.connected &&
+          before != TunnelState.connected) {
+        chainAsked(ctx, "the tunnel is connected");
+      }
     })
     ..on(chainAsked, (why) async* {
       if (!ctx.read(active)) {

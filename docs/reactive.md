@@ -54,7 +54,9 @@ Everything else in today's code that sleeps, polls or retries on a timer goes.
 
 Sources: macOS `NSWorkspace.didWakeNotification` and the path monitor the app
 already has; Android `ConnectivityManager` network callbacks; Linux logind
-`PrepareForSleep(false)` and netlink link changes; the tunnel's own start.
+`PrepareForSleep(false)` and netlink link changes; the tunnel's own start, also
+one the system made (connected when the app first looks, or brought back
+after an upgrade replaced the extension).
 
 Chain, at once, in order:
 

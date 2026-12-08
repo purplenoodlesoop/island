@@ -793,7 +793,11 @@ Pure core first, tested on its own:
     network changes, the app at once and in this order rejoins the edge,
     pairs with home, reopens home's directory stream with its new
     candidates and ships its logs. A step that fails waits for the next
-    event; the later steps run anyway.
+    event; the later steps run anyway. The tunnel starting includes one the
+    system started rather than the app: the system reporting it connected
+    after anything else, or connected when the app first reads it (an
+    upgrade that replaced the extension brings it back on the keys it was
+    saved with).
   - **Link transitions.** A link is alive while its last handshake is
     younger than 180 seconds. When home's link goes silent the app pairs
     with home at once; when the edge's does, it rejoins at once; when

@@ -524,7 +524,9 @@ and short-lived:
   clock and later than the last rejoin it took from that member (kept with
   the member, so a restart does not reopen a replay); it puts the link on the
   base key at once and journals it, and the next rotation moves it off the
-  base as usual. The edge's one backstop: a member's link silent for 10
+  base as usual. A member issues each rejoin one second past its last one
+  when two fall in the same second, so the second is never refused as a
+  replay. The edge's one backstop: a member's link silent for 10
   minutes with no rejoin goes back on its base key, journalled when it fires.
   The apps rejoin as the first step of their wake chain (below) and the
   moment their edge link goes silent; they never cycle keys on a timer.
@@ -547,11 +549,13 @@ and short-lived:
   again. A failed pairing with home is tried
   again likewise when either link comes alive, and at the next two-minute
   pairing. The command-line member does the same: a failed pairing with a
-  neighbour is tried again on the next news in home's directory or link
+  neighbour is tried again on the next news in home's directory or the
+  edge's members stream (a message that changes what it holds; a
+  stream's heartbeat is no news), a network change, or a link
   coming alive, with one logged backstop a minute later.
 - **The command-line member** (`island follow`, used by the VM test) applies
   the apps' rules: neighbours only from a roster it verifies from a pinned
-  trust file or the network file its join saved, every endpoint only from the hub's signed directory. Started from a network file, it rejoins the edge on start, before pairing with home, and again a second after each burst of link or address changes the kernel reports (rtnetlink) and when logind sends `PrepareForSleep(false)` after a sleep. Like a machine it runs on events, not clocks: one WireGuard sampler, home's directory stream (`Hub.WatchDirectory`, opened again on every network event or wake), the edge's members stream (opened again likewise or when the link to the edge comes alive, and taken as gone after 75 s without a word), and a routing pass on each transition or piece of news. It pairs with home on the two-minute policy and at once on a wake, a network change or a silent link to home; it reads the roster when the directory's version is newer. A member asleep for longer than the edge's ten-minute backstop is whole within 5 s of waking (the VM test).
+  trust file or the network file its join saved, every endpoint only from the hub's signed directory. Started from a network file, it rejoins the edge on start, before pairing with home, and again a second after each burst of real network changes the kernel reports (rtnetlink: an interface coming, going, up or down, an address added, removed or becoming usable; an address refreshed by a router advertisement is none) and when logind sends `PrepareForSleep(false)` after a sleep. Like a machine it runs on events, not clocks: one WireGuard sampler, home's directory stream (`Hub.WatchDirectory`, opened again on every network event or wake), the edge's members stream (opened again likewise or when the link to the edge comes alive, and taken as gone after 75 s without a word), and a routing pass on each transition or piece of news. It pairs with home on the two-minute policy and at once on a wake, a network change or a silent link to home; it reads the roster when the directory's version is newer. A member asleep for longer than the edge's ten-minute backstop is whole within 5 s of waking (the VM test).
 - **Machines.** Links between the operator's machines keep the pre-shared keys
   written on each machine, which never crossed a network.
 
@@ -724,7 +728,14 @@ Pure core first, tested on its own:
 - **The tunnel uses WireGuard's maintained libraries, in thin native code
   behind a platform channel:**
   - Android: wireguard-android's tunnel library (`GoBackend`) behind
-    `VpnService`, in Kotlin.
+    `VpnService`, in Kotlin. `GoBackend` only protects its two UDP sockets
+    from the tunnel, so unbound they follow the system's default network;
+    the plugin binds them instead, on every start, every apply and every
+    network callback that changes the choice: a validated network with a
+    direct route to a peer's endpoint first (home's Wi-Fi while home's
+    endpoint is on it, even when the system prefers mobile data), otherwise
+    the best network, validated and then unmetered. Each binding is logged
+    with its reason.
   - macOS: WireGuardKit in a Network Extension packet tunnel, in Swift,
     shipped as a system extension inside the app
     (`org.purplenoodlesoop.island.tunnel.system`). The app activates it with
@@ -750,10 +761,12 @@ Pure core first, tested on its own:
     turns into milliseconds; to the tunnel's owner only, from
     the helper's one WireGuard sampler, every five seconds), `wake` when
     logind sends `PrepareForSleep(false)` (followed with `busctl monitor`,
-    matched to logind's own name) or netlink reports a link or address
+    matched to logind's own name) or netlink reports a real link or address
     change on any interface but the tunnel's own, and each line the helper
     writes to that user's log (`log`). A network change also has the helper
-    look at the tunnel at once and try a failed start again now. An app
+    look at the tunnel at once and try a failed start again now; otherwise a
+    failed start is tried again once a minute later, logged, with no ladder.
+    Only real changes count, as for the command-line member. An app
     holding a watching connection counts as speaking to the helper.
 
   Nothing of WireGuard is reimplemented.

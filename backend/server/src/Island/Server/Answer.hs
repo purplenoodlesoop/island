@@ -7,7 +7,7 @@ module Island.Server.Answer
 import Control.Applicative ((<|>))
 import Control.Concurrent.STM (atomically, check, newTVarIO, orElse, readTVar, readTVarIO, registerDelay, writeTVar)
 import Control.Exception (throwIO)
-import Control.Monad (forever, void, when)
+import Control.Monad (forever, void, when, (>=>))
 import Data.Either.Extra (eitherToMaybe)
 import Data.Foldable (find, fold, for_)
 import Data.IORef (newIORef, readIORef, writeIORef)
@@ -75,25 +75,41 @@ answerOne hub known deliver offer = do
       let bytes = answerBytes from hub.own (offer ^. #kemPublicKey) encapsulated.ciphertext
       signature <- sign hub.signing bytes >>= maybe (throwIO (userError "the answer could not be signed")) pure
       for_ (provenKey <|> current) \fallback -> keepPending hub.pairLock hub.config.state hub.pending (Map.alter (\held -> Just (maybe fallback (\(kept, _, _) -> kept) held, now, key)) from)
-      deliver
-        ( defMessage
-            & #offer .~ offer ^. #offer
-            & #kemCiphertext .~ encapsulated.ciphertext
-            & #proof .~ fold (identity >>= (`answerProof` bytes))
-            & #ed25519Signature .~ signature.ed25519
-            & #mlDsaSignature .~ signature.mlDsa
-        )
-      hub.wg.setKey hub.config.interface from key >>= either (throwIO . userError . T.unpack . describeWgError) pure
-      -- The member restarts its link on the new key and handshakes at once, often within this very second. Any
-      -- handshake the kernel finishes after the key is set is on that key, so when none has come this second by now,
-      -- the rest of this second counts as after the answer; otherwise only a later second does.
-      states <- hub.wg.peers hub.config.interface
-      let latest = either (const now) (maybe 0 (.latestHandshake) . find (\state -> state.publicKey == from)) states
-      when (latest < now) do
-        let earlier held@(kept, at, expected) = if at == now && expected == key then (kept, now - 1, expected) else held
-        keepPending hub.pairLock hub.config.state hub.pending (Map.adjust earlier from)
+      switchTo hub (from, key) (provenKey <|> current) $
+        deliver
+          ( defMessage
+              & #offer .~ offer ^. #offer
+              & #kemCiphertext .~ encapsulated.ciphertext
+              & #proof .~ fold (identity >>= (`answerProof` bytes))
+              & #ed25519Signature .~ signature.ed25519
+              & #mlDsaSignature .~ signature.mlDsa
+          )
       updatePairs hub.pairLock hub.config.state "pairs" hub.pairs (Map.insert from key)
     either (\failure -> hub.journal.write ("a pair offer was not answered: " <> T.pack (show failure))) (const (hub.journal.write ("paired with " <> from))) outcome
+
+{- | Sets a member's new key, then sends the answer that gives the member the same key. The key is set first: the member
+restarts its link on the new key the moment it reads the answer, and an initiation that reached the hub still on the
+previous key would wait out WireGuard's five-second retry. The answer travels on the live session, which a new
+pre-shared key does not end. An answer that never left leaves the member on its previous key, so the hub goes back to it
+at once.
+-}
+switchTo :: Hub -> (T.Text, T.Text) -> Maybe T.Text -> IO () -> IO ()
+switchTo hub (from, key) fallback send = do
+  setOrSay key >>= either (throwIO . userError . T.unpack . describeWgError) pure
+  -- Every handshake the kernel finishes after the key is set, and so every one after the answer, is on that key. When
+  -- none has come in the second the answer was made by now, the rest of that second counts as after it; otherwise only
+  -- a later second does.
+  states <- hub.wg.peers hub.config.interface
+  let latest = eitherToMaybe (maybe 0 (.latestHandshake) . find (\state -> state.publicKey == from) <$> states)
+      earlier held@(kept, at, expected) = if expected == key && any (< at) latest then (kept, at - 1, expected) else held
+  keepPending hub.pairLock hub.config.state hub.pending (Map.adjust earlier from)
+  delivered <- trySync send
+  for_ (either Just (const Nothing) delivered) \failure -> do
+    for_ fallback (setOrSay >=> either (hub.journal.write . describeWgError) pure)
+    keepPending hub.pairLock hub.config.state hub.pending (Map.update (\held@(_, _, expected) -> if expected == key then Nothing else Just held) from)
+    throwIO failure
+ where
+  setOrSay = hub.wg.setKey hub.config.interface from
 
 keepRollingBack :: Hub -> IO ()
 keepRollingBack hub =

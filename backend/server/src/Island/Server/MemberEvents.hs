@@ -22,7 +22,7 @@ import Island.Server.IslandService (IslandClient (..))
 import Island.Server.Kem (decapsulate, keyPair)
 import Island.Server.Lock (LockPublic (..), Signature (..), verify)
 import Island.Server.MachineEvents (quietFor)
-import Island.Server.Neighbours (Mesh (..), adopt, currentKey, handshakeOf, identityKey, meet)
+import Island.Server.Neighbours (Mesh (..), adopt, currentKey, handshakeOf, identityKey, meet, rollBack)
 import Island.Server.Sampler (Sampler, heard, listen)
 import Island.Server.Tagged (briefly, calling)
 import Lens.Family2 ((&), (.~), (^.))
@@ -66,6 +66,9 @@ keepPairedWithHub mesh signing every sampler again = do
   listener <- listen sampler
   forever do
     atomically (writeTVar again False)
+    -- A key to home that no handshake followed in time (one paired just before a sleep) is rolled back first, so the
+    -- pairing does not start its handshake on a key that is about to be replaced and wait out WireGuard's retry.
+    rollBack mesh
     succeeded <- pairWithHub mesh signing
     due <- registerDelay (if succeeded then every * 1_000_000 else fromIntegral retryBackstop * 1_000_000)
     let wanted transition = case transition of

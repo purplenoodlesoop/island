@@ -10,6 +10,7 @@ import "package:island/members/model/listing.dart";
 import "package:island/members/store/calls.dart";
 import "package:island/members/store/listing_steps.dart";
 import "package:island/members/store/lock.dart";
+import "package:island/members/store/proposal_steps.dart";
 
 const rosterAsked = Event<void>(debugLabel: "rosterAsked");
 const approveAsked = Event<Member>(debugLabel: "approveAsked");
@@ -79,57 +80,9 @@ final listing = Store<Listing>.accum((ctx) {
       }),
       concurrency: Concurrency.queue,
     )
-    ..on(
-      networkTrustAsked,
-      (network) => ctx.signing(
-        "Change your island's network",
-        (_, _) {},
-        network: network,
-      ),
-      concurrency: Concurrency.queue,
-    )
+    ..on(networkTrustAsked, ctx.networkTrusted, concurrency: Concurrency.queue)
     ..on(rosterSigned, ctx.submitted, concurrency: Concurrency.queue)
-    ..on(countersignAsked, (proposal) async* {
-      yield ctx.busy("Checking the change…");
-      final mine = ctx.read(ownLock);
-      final at = ctx.read(deployment);
-      if (mine == null || at == null || !ctx.read(canSign)) {
-        yield* ctx.listed(listingUnsigned);
-        return;
-      }
-      final checked = await proposal.proposed(
-        current: ctx.read(trusted)?.signed,
-        deployment: at,
-        tunnel: tunnel(ctx),
-      );
-      if (checked == null || checked.valid.any((key) => key.same(mine))) {
-        yield* ctx.listed(
-          "This change could not be checked, so it was not made.",
-        );
-        return;
-      }
-      yield ctx.busy(listingWaiting);
-      try {
-        final signature = await tunnel(ctx).lockSign(
-          SignedRosterCheck.signedBytes(proposal.roster),
-          checked.network == null
-              ? "Confirm the change to who can approve"
-              : "Confirm the change to your island's network",
-        );
-        yield* ctx.submitted(
-          proposal.deepCopy()
-            ..countersignatures.add(
-              Countersignature(
-                signer: mine.fingerprint,
-                ed25519Signature: signature.ed25519,
-                mlDsaSignature: signature.mlDsa,
-              ),
-            ),
-        );
-      } on PlatformException catch (error) {
-        yield* ctx.listed("Not confirmed.", error.message ?? error.code);
-      }
-    }, concurrency: Concurrency.queue)
+    ..on(countersignAsked, ctx.countersigned, concurrency: Concurrency.queue)
     ..on(dismissAsked, (member) async* {
       yield ctx.busy("Turning ${member.name} away…");
       try {

@@ -328,3 +328,49 @@ extension RosterRules on Roster {
     member.name = name;
   }
 }
+
+enum NetworkTrust { signNew, countersign, alreadySigned }
+
+extension WaitingProposal on SignedRoster {
+  Deployment? waitingNetwork(Roster? held) {
+    final Roster candidate;
+    try {
+      candidate = Roster.fromBuffer(roster);
+    } on Object {
+      return null;
+    }
+    final before = held?.network ?? const <int>[];
+    final nextVersion = held == null
+        ? candidate.version.unsigned >= BigInt.one
+        : candidate.version.unsigned == held.version.unsigned + BigInt.one;
+    final carried = DeploymentNetwork.decoded(network);
+    return nextVersion &&
+            carried != null &&
+            candidate.network.isNotEmpty &&
+            !const ListEquality<int>().equals(candidate.network, before) &&
+            const ListEquality<int>().equals(
+              network.networkDigest,
+              candidate.network,
+            )
+        ? carried
+        : null;
+  }
+
+  bool hides(Deployment offered, Roster? held) =>
+      waitingNetwork(held)?.sameContent(offered) ?? false;
+
+  bool signedBy(LockKey key) => [
+    signer,
+    ...countersignatures.map((each) => each.signer),
+  ].any((each) => const ListEquality<int>().equals(each, key.fingerprint));
+
+  NetworkTrust trusting(
+    Deployment offered, {
+    required Roster? held,
+    required LockKey mine,
+  }) => !hides(offered, held)
+      ? NetworkTrust.signNew
+      : signedBy(mine)
+      ? NetworkTrust.alreadySigned
+      : NetworkTrust.countersign;
+}

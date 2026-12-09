@@ -15,6 +15,9 @@ import "package:island/members/store/lock.dart";
 
 const listingUnsigned = "This device can't approve yet.";
 const listingWaiting = "Waiting for your fingerprint or Touch ID…";
+const listingSaved =
+    "Saved. It takes effect once a second device that can approve "
+    "confirms it.";
 
 extension ListingSteps on StoreAcc<Listing> {
   Stream<Listing> listed([String? problem, String? detail]) async* {
@@ -40,17 +43,25 @@ extension ListingSteps on StoreAcc<Listing> {
           );
         } on Object catch (_) {}
       }
+      final proposal = response.hasProposal() ? response.proposal : null;
+      final roster = read(trusted)?.roster;
       yield Listing.listed(
         members: response.members.toIList(),
         offered: response.offeredLockKeys.toIList(),
-        networks: [
-          if (built != null) NetworkOffer(network: built, fromBuild: true),
-          for (final each in offered)
-            if (built == null || !each.sameContent(built))
-              NetworkOffer(network: each, fromBuild: false),
-        ].toIList(),
+        networks:
+            [
+                  if (built != null)
+                    NetworkOffer(network: built, fromBuild: true),
+                  for (final each in offered)
+                    if (built == null || !each.sameContent(built))
+                      NetworkOffer(network: each, fromBuild: false),
+                ]
+                .where(
+                  (offer) => !(proposal?.hides(offer.network, roster) ?? false),
+                )
+                .toIList(),
         slots: response.limitedSlots.toIList(),
-        proposal: response.hasProposal() ? response.proposal : null,
+        proposal: proposal,
         problem: problem,
         detail: detail,
       );
@@ -90,10 +101,7 @@ extension ListingSteps on StoreAcc<Listing> {
     } on GrpcError catch (error) {
       if (error.code == StatusCode.failedPrecondition &&
           (error.message ?? "").contains("second trusted device")) {
-        yield* listed(
-          "Saved. It takes effect once a second device that can approve "
-          "confirms it.",
-        );
+        yield* listed(listingSaved);
         return;
       }
       if (home != null) {

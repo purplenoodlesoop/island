@@ -480,6 +480,51 @@ void main() {
         isNotNull,
       );
     });
+
+    test("a waiting proposal hides the offer that names its version", () {
+      final waiting = _signed(changed(next), [phone], next.encoded);
+      final other = start.copyWith(edgeName: "relay").following(start);
+      expect(waiting.hides(next.content, first), isTrue);
+      expect(waiting.hides(next, null), isTrue);
+      expect(waiting.hides(other, first), isFalse);
+      expect(
+        _signed(changed(next)..version = Int64(3), [
+          phone,
+        ], next.encoded).hides(next, first),
+        isFalse,
+      );
+      expect(waiting.hides(next, changed(next)), isFalse);
+      expect(_signed(changed(next), [phone]).hides(next, first), isFalse);
+      expect(
+        _signed(changed(next), [phone], other.encoded).hides(next, first),
+        isFalse,
+      );
+    });
+
+    test(
+      "Trust on an offer a proposal already names confirms that proposal",
+      () {
+        final waiting = _signed(changed(next), [phone], next.encoded);
+        expect(
+          waiting.trusting(next, held: first, mine: laptop),
+          NetworkTrust.countersign,
+        );
+        final other = start.copyWith(edgeName: "relay").following(start);
+        expect(
+          waiting.trusting(other, held: first, mine: laptop),
+          NetworkTrust.signNew,
+        );
+      },
+    );
+
+    test("Trust on an offer this device already proposed signs nothing", () {
+      expect(
+        _signed(changed(next), [
+          phone,
+        ], next.encoded).trusting(next, held: first, mine: phone),
+        NetworkTrust.alreadySigned,
+      );
+    });
   });
 
   group("a fresh device whose pins predate a change to the lock keys", () {

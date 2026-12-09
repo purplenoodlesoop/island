@@ -11,6 +11,7 @@ import "package:grpc/grpc_connection_interface.dart" show ClientChannelBase;
 import "package:island/follow/follower.dart";
 import "package:island/follow/keys.dart";
 import "package:island/follow/local.dart";
+import "package:island/follow/pairer.dart";
 import "package:island/follow/streams.dart";
 import "package:island/gen/island/v1/island.pb.dart";
 import "package:island/island/model/deployment.dart";
@@ -78,6 +79,7 @@ final class _Tunnel implements TunnelPlatform, TunnelSystem, TunnelEvents {
   var _pairings = 0;
   var _backstops = 0;
   String? _runs;
+  final _lines = <String>[];
 
   @override
   Future<bool> applyChosen(String config, {String? edge}) async {
@@ -124,6 +126,7 @@ final class _Tunnel implements TunnelPlatform, TunnelSystem, TunnelEvents {
 
   @override
   Future<void> log(String category, String message, {bool error = false}) {
+    _lines.add(message);
     if (message.startsWith("pairing with laptop") &&
         message.endsWith("(backstop)")) {
       _backstops++;
@@ -133,6 +136,27 @@ final class _Tunnel implements TunnelPlatform, TunnelSystem, TunnelEvents {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _Home {
+  var _attempts = 0;
+  var _answering = false;
+  var _stuck = false;
+
+  Future<String> pair(
+    Pairer made,
+    String hub, {
+    required bool silent,
+    required HubSigning signing,
+  }) {
+    _attempts++;
+    if (_stuck) {
+      return Completer<String>().future;
+    }
+    return _answering
+        ? Future.value(_psk)
+        : Future.error(const GrpcError.unavailable("Error connecting"));
+  }
 }
 
 final _member = Held.member(
@@ -152,7 +176,7 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
   });
 
-  Scope made({String own = _own}) {
+  Scope made({String own = _own, HomePairing? home}) {
     final scope = Scope(
       overrides: {
         MappingStoreOverride(from: plan, to: _fixed<Plan?>(_plan)),
@@ -160,6 +184,8 @@ void main() {
         MappingStoreOverride(from: ownKey, to: _fixed<String?>(own)),
         MappingStoreOverride(from: approved, to: _fixed(true)),
         MappingStoreOverride(from: held, to: _fixed<Held>(_member)),
+        if (home != null)
+          MappingStoreOverride(from: homePairing, to: _fixed(home)),
       },
     )..read(linkSampler);
     addTearDown(scope.dispose);
@@ -314,6 +340,126 @@ void main() {
       expect(tunnel._backstops, 2);
       await tester.pump(quiet);
       expect(tunnel._backstops, 2);
+    });
+  });
+
+  group("a failed home pairing", () {
+    late _Home home;
+    setUp(() => home = _Home());
+
+    Future<Scope> failedOnce(WidgetTester tester) async {
+      final scope = made(home: home.pair)
+        ..read(active)
+        ..read(pairing);
+      activeSet(scope, true);
+      await tester.pump();
+      pairingDue(scope);
+      await tester.pump();
+      expect(home._attempts, 1);
+      return scope;
+    }
+
+    Iterable<String> failures() => tunnel._lines.where(
+      (line) => line.startsWith("pairing with home failed"),
+    );
+
+    testWidgets("is tried again after 5, 10, 20, 40, then every 60 s", (
+      tester,
+    ) async {
+      await failedOnce(tester);
+      for (final (wait, attempts) in [(5, 2), (10, 3), (20, 4), (40, 5)]) {
+        await tester.pump(Duration(seconds: wait - 1));
+        expect(home._attempts, attempts - 1);
+        await tester.pump(const Duration(seconds: 1));
+        expect(home._attempts, attempts);
+      }
+      expect(failures(), [
+        for (final (attempt, wait) in [
+          (1, 5),
+          (2, 10),
+          (3, 20),
+          (4, 40),
+          (5, 60),
+        ])
+          [
+            "pairing with home failed (attempt $attempt): Error connecting;",
+            "again in $wait s",
+          ].join(" "),
+      ]);
+      await tester.pump(quiet);
+      expect(home._attempts, greaterThanOrEqualTo(5 + 10));
+      expect(failures().last, endsWith("; again in 60 s"));
+    });
+
+    testWidgets("stops once it succeeds", (tester) async {
+      await failedOnce(tester);
+      home._answering = true;
+      await tester.pump(const Duration(seconds: 5));
+      expect(home._attempts, 2);
+      expect(tunnel._lines, contains(startsWith("paired with home")));
+      await tester.pump(const Duration(seconds: 110));
+      expect(home._attempts, 2);
+      await tester.pump(const Duration(minutes: 2));
+      expect(home._attempts, 3);
+    });
+
+    testWidgets("switching off ends it", (tester) async {
+      final scope = await failedOnce(tester);
+      activeSet(scope, false);
+      await tester.pump(quiet);
+      expect(home._attempts, 1);
+
+      activeSet(scope, true);
+      await tester.pump();
+      pairingDue(scope);
+      await tester.pump();
+      expect(home._attempts, 2);
+      expect(
+        failures().last,
+        endsWith(
+          "(attempt 1): Error connecting; "
+          "again in 5 s",
+        ),
+      );
+      await tester.pump(const Duration(seconds: 5));
+      expect(home._attempts, 3);
+    });
+
+    testWidgets("an event tries at once", (tester) async {
+      final scope = await failedOnce(tester);
+      await tester.pump(const Duration(seconds: 5));
+      expect(home._attempts, 2);
+      networkChanged(scope, const IListConst([]));
+      await tester.pump();
+      expect(home._attempts, 3);
+      expect(
+        failures().last,
+        endsWith(
+          "(attempt 3): Error connecting; "
+          "again in 20 s",
+        ),
+      );
+      handshakesRead(scope, {"edge=": DateTime.now().millisecondsSinceEpoch});
+      await tester.pump();
+      expect(home._attempts, 4);
+      expect(failures().last, endsWith("again in 40 s"));
+    });
+
+    testWidgets("a stuck attempt counts as failed after 60 s", (tester) async {
+      home._stuck = true;
+      await failedOnce(tester);
+      await tester.pump(const Duration(seconds: 59));
+      expect(failures(), isEmpty);
+      await tester.pump(const Duration(seconds: 1));
+      expect(failures().single, contains("(attempt 1)"));
+      expect(failures().single, endsWith("again in 5 s"));
+      home._stuck = false;
+      await tester.pump(const Duration(seconds: 5));
+      expect(home._attempts, 2);
+      await tester.pump(const Duration(seconds: 10));
+      expect(home._attempts, 3);
+      await tester.pump(const Duration(seconds: 46));
+      expect(home._attempts, 5);
     });
   });
 

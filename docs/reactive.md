@@ -41,6 +41,10 @@ on time.
 6. **Deadlines and settling.** A deadline the owner sets (a copied secret
    leaves the clipboard after its time) and a burst of events settling into
    one (the network's 0.3 s, the log's 2 s) are not ways to notice anything.
+7. **Home's pairing ladder.** A failed pairing with home is tried again after
+   5, 10, 20, 40 and then every 60 s until it succeeds: no event announces
+   that a restarting coordinator is back, and a device without home's key
+   is cut off until it pairs.
 
 Everything else in today's code that sleeps, polls or retries on a timer goes.
 

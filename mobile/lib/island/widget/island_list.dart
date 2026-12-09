@@ -49,11 +49,13 @@ class IslandList extends StatelessWidget {
           name: "${mine ?? "This device"} (this device)",
           address: status.address,
           state: [
+            "Device",
             if (context.state(approved)) "On" else "Waiting for approval",
           ],
           services: servedAt(status.address),
         ),
         _Facts(
+          kind: "Hub",
           name: status.hubName ?? "Home",
           address: at.hubAddress,
           facts: [
@@ -64,6 +66,7 @@ class IslandList extends StatelessWidget {
           services: servedAt(at.hubAddress),
         ),
         _Facts(
+          kind: "Edge",
           name: at.edgeName.isEmpty ? "Edge" : at.edgeName,
           address: at.edgeAddress,
           facts: [
@@ -75,6 +78,7 @@ class IslandList extends StatelessWidget {
         ),
         for (final machine in at.machines)
           _Facts(
+            kind: "Server",
             name: machine.name.isEmpty ? "Machine" : machine.name,
             address: machine.address,
             facts:
@@ -119,12 +123,14 @@ class IslandList extends StatelessWidget {
 
 class _Facts extends StatelessWidget {
   const _Facts({
+    required this.kind,
     required this.name,
     required this.address,
     required this.facts,
     this.services = const [],
   });
 
+  final String kind;
   final String name;
   final String address;
   final List<String> facts;
@@ -134,7 +140,7 @@ class _Facts extends StatelessWidget {
   Widget build(BuildContext context) => IslandRow(
     name: name,
     address: address,
-    state: facts,
+    state: [kind, ...facts],
     codes: {
       for (final fact in facts)
         if (fact.contains(RegExp(r"\d[.:]\d|\]:"))) fact,
@@ -160,6 +166,7 @@ class _Member extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _Facts(
+    kind: "Device",
     name: name,
     address: address,
     facts:

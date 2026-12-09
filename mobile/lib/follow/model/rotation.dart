@@ -14,6 +14,12 @@ abstract class Rotation with _$Rotation {
 
   static const backstop = Duration(minutes: 1);
 
+  static const homeWithin = Duration(seconds: 60);
+
+  static Duration homeRetryAfter(int failed) => failed > 4
+      ? const Duration(seconds: 60)
+      : Duration(seconds: 5 << (failed - 1));
+
   bool silent(int handshakeMillis, DateTime now) {
     final since = switched;
     if (fallback == null || since == null) {

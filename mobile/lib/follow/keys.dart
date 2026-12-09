@@ -12,6 +12,7 @@ import "package:island/follow/pairer.dart";
 import "package:island/follow/rotator.dart";
 import "package:island/follow/wake.dart";
 import "package:island/gen/island/v1/island.pb.dart";
+import "package:island/island/model/deployment.dart";
 import "package:island/island/model/held.dart";
 import "package:island/island/model/keys.dart";
 import "package:island/island/model/plan.dart";
@@ -20,6 +21,21 @@ const pairsOffered = Event<IList<PairOffer>>(debugLabel: "pairsOffered");
 const rotationDue = Event<void>(debugLabel: "rotationDue");
 const pairingDue = Event<void>(debugLabel: "pairingDue");
 const fellowPairingDue = Event<String>(debugLabel: "fellowPairingDue");
+const homePairingDue = Event<void>(debugLabel: "homePairingDue");
+
+typedef HomePairing = Future<String> Function(
+  Pairer made,
+  String hub, {
+  required bool silent,
+  required HubSigning signing,
+});
+
+final homePairing = Store<HomePairing>.accum(
+  (_) =>
+      (made, hub, {required silent, required signing}) =>
+          made.initiate(hub, silent: silent, hub: signing),
+  debugLabel: "homePairing",
+);
 
 final kept = Store<({String edge, String hub})?>.accum((ctx) {
   ctx.on(plan, (next) async* {
@@ -136,6 +152,15 @@ final pairing = Store<String?>.accum((ctx) {
   // failure arms no other backstop.
   final spent = <String>{};
   final refused = <String>{};
+  var homeFailures = 0;
+  Timer? homeRetry;
+  Future<String?>? homeUnderWay;
+
+  void homeSettled() {
+    homeFailures = 0;
+    homeRetry?.cancel();
+    homeRetry = null;
+  }
 
   void adopted(String peer, String previous, String key) {
     waiting[peer] = (
@@ -211,6 +236,50 @@ final pairing = Store<String?>.accum((ctx) {
     }
   }
 
+  Future<String?> attemptHome(Pairer made, Side hub, Deployment at) async {
+    try {
+      adopted(
+        hub.publicKey,
+        hub.presharedKey,
+        await ctx
+            .read(homePairing)(
+              made,
+              hub.publicKey,
+              silent: silent(hub.publicKey, DateTime.now()),
+              signing: at.hubSigning,
+            )
+            .timeout(Rotation.homeWithin),
+      );
+      homeSettled();
+      note(ctx, "follow", "paired with home: a new key for the home link");
+      return null;
+    } on Object catch (error) {
+      final failed = ++homeFailures;
+      final wait = Rotation.homeRetryAfter(failed);
+      homeRetry?.cancel();
+      homeRetry = ctx.read(active)
+          ? Timer(wait, () => homePairingDue(ctx))
+          : null;
+      note(
+        ctx,
+        "follow",
+        "pairing with home failed (attempt $failed): ${described(error)}; "
+            "again in ${wait.inSeconds} s",
+      );
+      final reason = error is GrpcError
+          ? error.message ?? error.codeName
+          : "$error";
+      return "Pairing with home failed: $reason";
+    }
+  }
+
+  Future<String?> pairHome(Pairer made, Side hub, Deployment at) =>
+      homeUnderWay ??= attemptHome(
+        made,
+        hub,
+        at,
+      ).whenComplete(() => homeUnderWay = null);
+
   void retryFailed(bool Function(String peer) named) {
     for (final peer in {...retries.keys, ...spent}.where(named).toList()) {
       retries.remove(peer)?.cancel();
@@ -222,12 +291,16 @@ final pairing = Store<String?>.accum((ctx) {
   ctx
     ..on(ctx.dispose, (_) async* {
       timer.cancel();
+      homeRetry?.cancel();
       for (final retry in retries.values) {
         retry.cancel();
       }
     })
     ..on(networkChanged, (_) async* {
       retryFailed((_) => true);
+      if (homeFailures > 0) {
+        homePairingDue(ctx);
+      }
     })
     ..on(active, (_) async* {
       // Switching off cancels a pending backstop; switching on starts afresh.
@@ -236,6 +309,7 @@ final pairing = Store<String?>.accum((ctx) {
       }
       retries.clear();
       spent.clear();
+      homeSettled();
     })
     ..on(approved, (yes) async* {
       if (yes) {
@@ -313,27 +387,7 @@ final pairing = Store<String?>.accum((ctx) {
           at == null) {
         return;
       }
-      final now = DateTime.now();
-      try {
-        final previous = current.hub.presharedKey;
-        adopted(
-          current.hub.publicKey,
-          previous,
-          await made.initiate(
-            current.hub.publicKey,
-            silent: silent(current.hub.publicKey, now),
-            hub: at.hubSigning,
-          ),
-        );
-        note(ctx, "follow", "paired with home: a new key for the home link");
-        yield null;
-      } on Object catch (error) {
-        final reason = error is GrpcError
-            ? error.message ?? error.codeName
-            : "$error";
-        note(ctx, "follow", "pairing with home failed: ${described(error)}");
-        yield "Pairing with home failed: $reason";
-      }
+      yield await pairHome(made, current.hub, at);
       for (final fellow in current.neighbours) {
         if ((fellow.machine || made.own.compareTo(fellow.publicKey) < 0) &&
             !refused.contains(fellow.publicKey) &&
@@ -341,6 +395,19 @@ final pairing = Store<String?>.accum((ctx) {
           await pairWith(made, fellow);
         }
       }
+    }, concurrency: Concurrency.drop)
+    ..on(homePairingDue, (_) async* {
+      final current = ctx.read(plan);
+      final made = pairer();
+      final at = ctx.read(deployment);
+      if (!ctx.read(active) ||
+          !ctx.read(approved) ||
+          current == null ||
+          made == null ||
+          at == null) {
+        return;
+      }
+      yield await pairHome(made, current.hub, at);
     }, concurrency: Concurrency.drop)
     ..on(fellowStartedAgain, (peer) async* {
       final own = ctx.read(ownKey);

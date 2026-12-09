@@ -109,6 +109,10 @@ void main() {
     expect(_decoded(install[5]), "ssh-ed25519-cert-v01@openssh.com AAAAcert\n");
     expect(_decoded(install[6]), "2000\n");
     expect(_decoded(install[7]).split("\n").first, startsWith("Match host "));
+    expect(
+      _decoded(install[7]),
+      contains("Host server server.island\n  HostName 10.20.0.2\n"),
+    );
   });
 
   test("a certificate not yet due only refreshes the lists", () async {

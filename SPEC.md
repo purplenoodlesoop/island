@@ -599,10 +599,17 @@ and short-lived:
   naming the neighbour again, or its link coming alive, with one backstop
   try a minute later if none comes; when that try fails too, the next such
   event (or the two-minute pairing) tries again and only it arms a backstop
-  again. A failed pairing with home is tried
-  again likewise when either link comes alive, and at the next two-minute
-  pairing. The command-line member tries a failed pairing again after 5,
-  10, 20, 40 and then every 60 seconds until it succeeds.
+  again. A failed pairing with home is never left waiting for an event:
+  the apps, like the command-line member, try it again after 5, 10, 20, 40
+  and then every 60 seconds until one succeeds, each retry logged
+  (`pairing with home failed (attempt <n>): <reason>; again in <s> s`),
+  and also at once whenever either link comes alive or the network
+  changes, which does not restart the ladder. A success, or switching
+  island off, ends the ladder; the next failure starts it again at 5 s.
+  The two-minute pairing goes on beside it. An attempt with home that has
+  not finished within 60 seconds counts as failed, so no stuck call can
+  hold back the attempts after it. A coordinator restart so costs a device
+  seconds, never an off and on.
 - **The command-line member** (`island follow`, used by the VM test) applies
   the apps' rules: neighbours only from a roster it verifies from a pinned
   trust file or the network file its join saved, every endpoint only from the hub's signed directory. Started from a network file, it rejoins the edge on start, before pairing with home, and again a second after each burst of link or address changes the kernel reports (rtnetlink).
@@ -749,7 +756,13 @@ Pure core first, tested on its own:
     its directory signs, or Home without one) and every member. Under a row
     whose address serves services, their names in one wrapped line in the
     accent colour, in the hub's order: a tap opens the URL in the browser, a
-    long press copies it. Every row shows its island address and the same three facts: the
+    long press copies it. Every row's grey line starts with one word saying
+    what it is: `Device` for this device and every member, `Hub` for home,
+    `Edge` for the edge, `Server` for each machine from the network
+    descriptor; then, after ` · `, the facts below (`Device · On`,
+    `Hub · Direct · 3 s ago`, `Server · Via home`). Nothing else marks the
+    kind: no icon, colour or heading. Every row shows its island address
+    and the same three facts: the
     route (Direct, Direct, control only for the edge, or Via home), the
     address used (marked "(local)" for a private one), and the last answer,
     or, without a direct link, the plain reason ("no address outside home",
@@ -839,7 +852,8 @@ Pure core first, tested on its own:
     the same events and once a minute.
 - **On events.** The app acts when something happens, never on a clock but
   the ones `docs/reactive.md` keeps: the two-minute rotation and pairing,
-  the directory stream's liveness, and one backstop per chain. A backstop
+  the directory stream's liveness, the retry ladder of a failed pairing
+  with home (above, **Pairs**), and one backstop per chain. A backstop
   fires once: when what it tried fails again, the chain waits for its next
   event, which may arm one backstop again; a backstop never arms another,
   so a chain that keeps failing with no event is quiet after one try.
@@ -911,6 +925,22 @@ Pure core first, tested on its own:
     `silent`, and a peer added again still has its 180 seconds before the
     sampler calls it silent. The network reaches the app as
     before, from the connectivity callbacks on `island/network`.
+- **The screen never freezes.** The UI thread only draws and passes events
+  on; with nothing happening, on any screen (Your devices included), the app
+  does no work and makes no calls beyond the clocks `docs/reactive.md` keeps,
+  and idles near 0% of a core.
+  - Checking a signature (Ed25519 and ML-DSA, for a roster, a proposal, a
+    directory or a pairing offer) runs off the UI thread on every platform:
+    on macOS on the plugin's own lock queue, its answer handed back on the
+    main thread, as Android already does and Linux's helper does.
+  - What was checked is not checked again: a signed roster, proposal or
+    directory whose bytes the app already checked, against the same trusted
+    roster and descriptor, gives the same answer from that check. Hearing
+    the roster the app already holds changes nothing and starts nothing.
+  - A store acts on another's change only when its value really changed; an
+    equal value wakes nothing, so no two stores, the members listing, the
+    proposal check and the trusted roster included, can set each other off
+    in a loop.
 - **A quit app on macOS or Linux.** The tunnel (on Linux, the helper) drops
   its direct neighbours when the app
   has not spoken to it for five minutes, so a removal cannot be outlived by a
@@ -1155,7 +1185,8 @@ nothing.
   member the roster removed or renamed, a machine taken out of the
   configuration or renamed. It is answered only to members and named
   machines, with the authority's public key and the hosts the island's
-  host certificates name. Removing a device from the roster therefore
+  host certificates name, machine by machine: its name, `<name>.<domain>`,
+  then its island address. Removing a device from the roster therefore
   cuts its SSH everywhere at once: the hub no longer identifies it, so it
   gets no new certificate, and every machine's `island ssh` reads the new
   KRL within ten seconds and sshd refuses its certificates from the next
@@ -1243,11 +1274,15 @@ revokes), on approval, when the tunnel starts, on a wake and on a network
 change, with one backstop six hours after the last time, and keeps
 `~/.ssh/island/config`: for the island's hosts (`Match host`), the key, the
 certificate, `~/.ssh/known_hosts` with the island's `@cert-authority`
-file beside it, and the KRL as `RevokedHostKeys`. It puts one line,
-`Include ~/.ssh/island/config`, at the top of `~/.ssh/config`; a
-configuration that is a link, as home-manager makes, is left alone and
-the log says to add the line there. Then `ssh server` just works, with no
-host key to confirm. The sandbox reaches `~/.ssh` through a home-relative
+file beside it, and the KRL as `RevokedHostKeys`; then, for each machine
+`Hub.Revoked` lists, `Host <name> <name>.<domain>` with `HostName` its
+island address, every name before an address belonging to that address;
+and last `Match all`. So no resolver is asked for a machine's name. It
+puts one line, `Include ~/.ssh/island/config`, at the top of
+`~/.ssh/config`; a configuration that is a link, as home-manager makes, is
+left alone and the log says to add the line there. Then `ssh server` and
+`ssh server.<domain>` just work for every machine, hub and edge included,
+with nothing in the user's own configuration and no host key to confirm. The sandbox reaches `~/.ssh` through a home-relative
 read-write exception, which a Developer ID build may carry.
 
 ### Android, through Termux
@@ -1410,6 +1445,10 @@ Settled trade-offs, so reviews do not reopen them:
   QR payload and as text), the descriptor's encoding and digest against the
   vector the Haskell tests hold, and the stored descriptor: a pinned build
   seeds it and leaves the membership alone, a later public build finds it.
+  And idling: with Your devices open against a fake tunnel and hub that
+  change nothing, the stores settle after a bounded number of signature
+  checks and members calls and make none after, and hearing the held roster
+  again checks no signature.
 - **Haskell, the descriptor:** hedgehog properties that it round-trips
   canonically, that any single change to a field moves its digest, that
   foreign bytes and other versions are refused, and that invitations

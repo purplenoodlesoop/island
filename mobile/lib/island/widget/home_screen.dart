@@ -1,6 +1,7 @@
 import "package:caffeine/caffeine.dart";
 import "package:flutter_caffeine/flutter_caffeine.dart";
 import "package:island/app/island_mark.dart";
+import "package:island/app/name.dart";
 import "package:island/app/screen_body.dart";
 import "package:island/follow/follower.dart";
 import "package:island/island/widget/home_status.dart";
@@ -41,7 +42,7 @@ class _Header extends StatelessWidget {
         children: [
           const IslandMark(),
           const SizedBox(width: 10),
-          Text("island", style: Theme.of(context).textTheme.titleMedium),
+          Text(appName, style: Theme.of(context).textTheme.titleMedium),
           const Spacer(),
           if (full)
             IconButton(

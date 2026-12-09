@@ -1,4 +1,5 @@
 import "package:flutter_caffeine/flutter_caffeine.dart";
+import "package:island/app/name.dart";
 import "package:island/app/theme.dart";
 import "package:island/follow/follower.dart";
 import "package:island/island/model/heard.dart";
@@ -35,8 +36,8 @@ class HomeStatus extends StatelessWidget {
         dot: colors.onSurfaceVariant,
         label: "Off",
         body: Text(
-          "The system still shows island's tunnel ${shown.name}. "
-          "island is taking it down.",
+          "The system still shows $appName's tunnel ${shown.name}. "
+          "$appName is taking it down.",
         ),
       ),
       (StatusStopped(), _) => _Shown(
@@ -96,7 +97,7 @@ class HomeStatus extends StatelessWidget {
       (final StatusRunning running, _) => _Shown(
         dot: colors.tertiary,
         label: "Reconnecting",
-        body: const Text("island keeps trying on its own. Nothing to do."),
+        body: const Text("$appName keeps trying on its own. Nothing to do."),
         more: _Trouble(running),
       ),
     };
@@ -106,7 +107,7 @@ class HomeStatus extends StatelessWidget {
 extension on StatusRunning {
   String get down {
     if (starting) {
-      return "island is starting it again, attempt $attempt.";
+      return "$appName is starting it again, attempt $attempt.";
     }
     final wait = DateTime.fromMillisecondsSinceEpoch(
       retryAt,
@@ -117,10 +118,10 @@ extension on StatusRunning {
             "changes or the device wakes.";
       }
       return wait > 0
-          ? "island could not start it. It tries again in $wait s."
-          : "island could not start it and tries again in a moment.";
+          ? "$appName could not start it. It tries again in $wait s."
+          : "$appName could not start it and tries again in a moment.";
     }
-    return "The system stopped island's tunnel.";
+    return "The system stopped $appName's tunnel.";
   }
 }
 
@@ -184,7 +185,7 @@ class _Trouble extends StatelessWidget {
     final problems = [
       if (running.failure case final String failure)
         (
-          "The tunnel couldn't be set up. island tries again in a few "
+          "The tunnel couldn't be set up. $appName tries again in a few "
               "seconds.",
           failure,
         ),

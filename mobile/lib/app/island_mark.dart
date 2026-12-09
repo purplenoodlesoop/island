@@ -1,3 +1,4 @@
+import "package:island/app/name.dart";
 import "package:material_ui/material_ui.dart";
 
 class IslandMark extends StatelessWidget {
@@ -12,7 +13,7 @@ class IslandMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Semantics(
-      label: "island",
+      label: appName,
       child: CustomPaint(
         size: Size((_width * scale).toDouble(), (_height * scale).toDouble()),
         painter: _Mark(land: colors.onSurface, sea: colors.primary),

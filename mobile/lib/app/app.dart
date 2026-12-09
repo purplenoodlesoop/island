@@ -1,5 +1,6 @@
 import "package:caffeine/caffeine.dart";
 import "package:flutter_caffeine/flutter_caffeine.dart";
+import "package:island/app/name.dart";
 import "package:island/app/theme.dart";
 import "package:island/follow/follower.dart";
 import "package:island/island/model/held.dart";
@@ -37,7 +38,7 @@ class _IslandAppState extends State<IslandApp> {
   Widget build(BuildContext context) => Caffeine(
     scopeFactory: (_) => _scope,
     child: MaterialApp(
-      title: "island",
+      title: appName,
       theme: lightTheme,
       darkTheme: darkTheme,
       home: const _Root(),

@@ -19,7 +19,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "org.purplenoodlesoop.island"
+        applicationId = System.getenv("ISLAND_APP_ID").takeUnless { it.isNullOrEmpty() } ?: "org.purplenoodlesoop.island"
+        manifestPlaceholders["appName"] = System.getenv("ISLAND_APP_NAME").takeUnless { it.isNullOrEmpty() } ?: "island"
         minSdk = 26
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

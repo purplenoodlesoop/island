@@ -8,7 +8,7 @@
 PRODUCT_NAME = island
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = org.purplenoodlesoop.island
+PRODUCT_BUNDLE_IDENTIFIER = $(ISLAND_APP_ID)
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 the island contributors. MIT License.

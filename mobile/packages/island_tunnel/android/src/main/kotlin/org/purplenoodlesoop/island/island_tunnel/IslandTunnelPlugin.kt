@@ -242,7 +242,7 @@ class IslandTunnelPlugin :
             }
         val info =
             BiometricPrompt.PromptInfo.Builder()
-                .setTitle("island")
+                .setTitle(host.applicationInfo.loadLabel(host.packageManager))
                 .setSubtitle(reason)
                 .setAllowedAuthenticators(Lock.authenticators)
                 .apply { if (Lock.authenticators and BiometricManager.Authenticators.DEVICE_CREDENTIAL == 0) setNegativeButtonText("Cancel") }

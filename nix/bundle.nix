@@ -172,6 +172,8 @@ let
         fill() {
           substitute ${./bundle-app-launcher.sh} launcher \
             --subst-var-by hash "$hash" \
+            --subst-var-by appId ${lib.escapeShellArg app.appId} \
+            --subst-var-by appName ${lib.escapeShellArg app.appName} \
             --subst-var-by loader "$loader" \
             --subst-var-by offset "$1"
         }

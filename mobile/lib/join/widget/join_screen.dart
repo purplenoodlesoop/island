@@ -3,6 +3,7 @@ import "package:flutter/services.dart";
 import "package:flutter_caffeine/flutter_caffeine.dart";
 import "package:island/app/details.dart";
 import "package:island/app/island_mark.dart";
+import "package:island/app/name.dart";
 import "package:island/app/screen_body.dart";
 import "package:island/follow/follower.dart";
 import "package:island/island/widget/extension_notice.dart";
@@ -29,7 +30,7 @@ class JoinScreen extends StatelessWidget {
               children: [
                 const IslandMark(),
                 const SizedBox(width: 10),
-                Text("island", style: text.titleMedium),
+                Text(appName, style: text.titleMedium),
               ],
             ),
           ),

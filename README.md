@@ -255,6 +255,16 @@ it holds none, so a public build installed over it later, with the same
 signing key, keeps the island. After that, a rebuilt file that differs is
 offered for approval rather than taken.
 
+To publish your own build under another name, set `ISLAND_APP_ID` (the
+Android application id and the Mac bundle identifier, by default
+`org.purplenoodlesoop.island`; the Mac's network extension is that with
+`.tunnel.system`) and `ISLAND_APP_NAME` (the name it shows, by default
+`island`; letters, digits and spaces) for any of the tasks below. The APK
+reads the id during evaluation, so run `apk` and `release-apk` with
+`nix run --impure`. The Mac tasks write both into
+`mobile/macos/Flutter/ephemeral/Identity.xcconfig`, which a later plain Xcode
+build keeps using until `flutter clean`.
+
 - **Android:** `nix run .#apk` builds a release APK with everything it needs
   from Nix. Set `ISLAND_KEYSTORE`, `ISLAND_KEYSTORE_PASSWORD`,
   `ISLAND_KEY_ALIAS` and `ISLAND_KEY_PASSWORD` to sign with your own key;
@@ -266,10 +276,7 @@ offered for approval rather than taken.
   from `/Applications`, and Xcode makes its development profiles (it needs
   your Apple account in Xcode's settings). `nix run .#macos-release` makes
   `mobile/build/macos/island-macos.dmg` that runs on any Mac; see
-  [Releasing the Mac app](#releasing-the-mac-app). The bundle identifiers
-  are `org.purplenoodlesoop.island` and
-  `org.purplenoodlesoop.island.tunnel.system`; change them in `mobile/macos`,
-  `nix/macos-release.sh` and `mobile/android` if you publish your own build.
+  [Releasing the Mac app](#releasing-the-mac-app).
 
   On first start, macOS asks once to allow island's network extension: in
   System Settings, General, Login Items & Extensions, Network Extensions
@@ -311,10 +318,12 @@ single-file bundles work on a machine without Nix.
 `nix run .#macos-release` signs and notarizes through the Apple account
 Xcode is signed in to (Xcode, Settings, Accounts), so there are no profiles
 or passwords to keep by hand. Once, in Certificates, Identifiers & Profiles,
-Identifiers, give `org.purplenoodlesoop.island` the **Network Extensions** and
-**System Extension** capabilities and `org.purplenoodlesoop.island.tunnel.system`
-the **Network Extensions** one. Xcode makes the Developer ID profiles itself
-and sends the app to Apple's notary service with the same account:
+Identifiers, give `org.purplenoodlesoop.island` (or your `ISLAND_APP_ID`) the
+**Network Extensions** and **System Extension** capabilities and
+`org.purplenoodlesoop.island.tunnel.system` (your id with `.tunnel.system`) the
+**Network Extensions** one.
+Xcode makes the Developer ID profiles itself and sends the app to Apple's
+notary service with the same account:
 
 ```sh
 ISLAND_DEVELOPMENT_TEAM=<TEAM_ID> nix run .#macos-release

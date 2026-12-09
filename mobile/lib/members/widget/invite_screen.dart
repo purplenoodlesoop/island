@@ -2,6 +2,7 @@ import "package:caffeine/caffeine.dart";
 import "package:fast_immutable_collections/fast_immutable_collections.dart";
 import "package:flutter_caffeine/flutter_caffeine.dart";
 import "package:island/app/details.dart";
+import "package:island/app/name.dart";
 import "package:island/app/screen_body.dart";
 import "package:island/follow/follower.dart";
 import "package:island/gen/island/v1/island.pb.dart";
@@ -146,7 +147,7 @@ class _Open extends StatelessWidget {
       children: [
         if (slots.isNotEmpty || slot != null) _For(slot: slot, slots: slots),
         Text(
-          "Install island on the new device, open it and scan this code.",
+          "Install $appName on the new device, open it and scan this code.",
           style: Theme.of(context).textTheme.bodyLarge
               ?.copyWith(color: colors.onSurfaceVariant),
         ),

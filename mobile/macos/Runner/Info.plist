@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>NSSystemExtensionUsageDescription</key>
-	<string>island adds its tunnel to macOS so this Mac can reach your other devices.</string>
+	<string>$(ISLAND_APP_NAME) adds its tunnel to macOS so this Mac can reach your other devices.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>island scans an invitation's code to join.</string>
+	<string>$(ISLAND_APP_NAME) scans an invitation's code to join.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleExecutable</key>
@@ -17,7 +17,9 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>$(PRODUCT_NAME)</string>
+	<string>$(ISLAND_APP_NAME)</string>
+	<key>CFBundleDisplayName</key>
+	<string>$(ISLAND_APP_NAME)</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

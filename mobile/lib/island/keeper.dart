@@ -5,6 +5,7 @@ import "package:flutter/services.dart";
 import "package:flutter_secure_storage/flutter_secure_storage.dart";
 import "package:island/gen/island/v1/island.pb.dart";
 import "package:island/island/model/held.dart";
+import "package:island/island/model/kept_hub.dart";
 import "package:island/logs/model/shipped.dart";
 import "package:island_tunnel/island_tunnel.dart";
 
@@ -71,6 +72,7 @@ class Keeper {
   static const _pairs = "island.pairs";
   static const _history = "island.history";
   static const _hubEndpoint = "island.hub-endpoint";
+  static const _hubCandidates = "island.hub-candidates";
   static const _confirmed = "island.confirmed";
   static const _network = "island.network";
   static const _logDrain = "island.log-drain";
@@ -188,6 +190,23 @@ class Keeper {
   Future<void> keepHubEndpoint(String endpoint) =>
       store.write(key: _hubEndpoint, value: endpoint);
 
+  Future<KeptHub?> hubCandidates() async =>
+      switch (await store.read(key: _hubCandidates)) {
+        final String kept => KeptHub.fromJson(
+          jsonDecode(kept) as Map<String, Object?>,
+        ),
+        null => null,
+      };
+
+  Future<void> keepHubCandidates(KeptHub kept) => kept.candidates.isEmpty
+      ? store.delete(key: _hubCandidates)
+      : store.write(
+          key: _hubCandidates,
+          value: jsonEncode(
+            kept.copyWith(listedAt: kept.listedAt.toUtc()).toJson(),
+          ),
+        );
+
   Future<LogDrain?> logDrain() async =>
       switch (await store.read(key: _logDrain)) {
         final String kept => LogDrain.fromBuffer(base64Decode(kept)),
@@ -222,6 +241,7 @@ class Keeper {
     await store.delete(key: _pairs);
     await store.delete(key: _history);
     await store.delete(key: _hubEndpoint);
+    await store.delete(key: _hubCandidates);
     await store.delete(key: _confirmed);
     await store.delete(key: _logDrain);
     await store.delete(key: _shipped);

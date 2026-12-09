@@ -2,6 +2,7 @@ import "package:fast_immutable_collections/fast_immutable_collections.dart";
 import "package:fixnum/fixnum.dart";
 import "package:flutter_test/flutter_test.dart";
 import "package:island/follow/directory.dart";
+import "package:island/island/model/kept_hub.dart";
 import "package:island/island/model/ladder.dart";
 import "package:island/island/model/plan.dart";
 
@@ -186,6 +187,7 @@ void main() {
     candidates: candidates,
     starts: starts,
     hubCandidates: null,
+    hubListedAt: null,
     homeHeard: null,
     services: null,
     hubName: null,
@@ -232,6 +234,7 @@ void main() {
       candidates: null,
       starts: null,
       hubCandidates: null,
+      hubListedAt: null,
       homeHeard: null,
       services: null,
       hubName: null,
@@ -329,6 +332,7 @@ void main() {
       candidates: const {},
       starts: null,
       hubCandidates: const ["172.17.0.1:51820", "192.168.1.2:51820"],
+      hubListedAt: null,
       homeHeard: null,
       services: null,
       hubName: null,
@@ -401,6 +405,7 @@ void main() {
       candidates: const {},
       starts: null,
       hubCandidates: const [lan],
+      hubListedAt: null,
       homeHeard: null,
       services: null,
       hubName: null,
@@ -497,6 +502,92 @@ void main() {
     });
   });
 
+  group("home's last known local address", () {
+    const wifi = IListConst(["192.168.1.40 wlan0#1"]);
+    const homeKey = "hub=";
+    const lan = "192.168.1.2:51820";
+    const public = "203.0.113.1:51820";
+    DateTime after(int seconds) => start.add(Duration(seconds: seconds));
+    KeptHub listed(Duration ago) => KeptHub(
+      listedAt: start.subtract(ago),
+      candidates: const IListConst([lan]),
+    );
+    Plan kept(IList<String> own, Duration ago) => planned(
+      own,
+      const [],
+    ).movedHub(public).cameUp(start).remembered(listed(ago)).sited(own, start);
+    final base = kept(wifi, const Duration(days: 3));
+    final answered = {homeKey: after(5).millisecondsSinceEpoch};
+
+    test("is tried only after 180 s of silence", () {
+      expect(base.hubReach, public);
+      final working = base.routed(answered, after(6));
+      expect(working.hubReach, public);
+      expect(working.ladderDue(after(6)), after(185));
+      expect(working.routed(answered, after(184)).hubReach, public);
+      final tried = working.routed(answered, after(185));
+      expect(tried.hubReach, lan);
+      expect(tried.config, contains("Endpoint = $lan"));
+      expect(
+        tried.changesFrom(working),
+        contains(
+          "home silent for 180 s: trying home's last known address $lan "
+          "(listed 3 days ago)",
+        ),
+      );
+    });
+
+    test("waits 180 s from the tunnel coming up when home never answered", () {
+      expect(base.routed(const {}, after(179)).hubReach, public);
+      expect(base.routed(const {}, after(180)).hubReach, lan);
+      final again = base.routed(const {}, after(100)).cameUp(after(100));
+      expect(again.routed(const {}, after(279)).hubReach, public);
+      expect(again.routed(const {}, after(280)).hubReach, lan);
+    });
+
+    test("a fresh one is still tried first", () {
+      expect(kept(wifi, const Duration(minutes: 1)).hubReach, lan);
+    });
+
+    test("is a rung of ten seconds and stays silent on its network", () {
+      final tried = base.routed(const {}, after(180));
+      expect(tried.routed(const {}, after(189)).hubReach, lan);
+      final silent = tried.routed(const {}, after(191));
+      expect(silent.hubReach, public);
+      expect(silent.hubSilent.keys, const [lan]);
+      expect(silent.routed(const {}, after(300)).hubReach, public);
+      expect(silent.ladderDue(after(300)), isNull);
+      expect(
+        silent
+            .moved(
+              wifi,
+              const IListConst(["192.168.1.40 wlan0#1", "10.20.0.22 utun4#1"]),
+              after(320),
+            )
+            .plan
+            .hubReach,
+        public,
+      );
+    });
+
+    test("is no rung off its network", () {
+      final elsewhere = kept(
+        const IListConst(["10.120.7.3 wlan0#1"]),
+        const Duration(days: 3),
+      );
+      expect(elsewhere.routed(const {}, after(600)).hubReach, public);
+      expect(elsewhere.ladderDue(after(600)), isNull);
+    });
+
+    test("is never tried after 30 days", () {
+      final stale = kept(wifi, const Duration(days: 30, seconds: 1));
+      expect(stale.routed(const {}, after(600)).hubReach, public);
+      expect(stale.ladderDue(after(600)), isNull);
+      final month = kept(wifi, const Duration(days: 29));
+      expect(month.routed(const {}, after(600)).hubReach, lan);
+    });
+  });
+
   test("a neighbour home sees at a new address goes through home at once", () {
     final before = settled(planned(home, [laptop]), {laptopKey: heard});
     expect(before.direct, contains(laptopKey));
@@ -507,6 +598,7 @@ void main() {
       candidates: null,
       starts: null,
       hubCandidates: null,
+      hubListedAt: null,
       homeHeard: null,
       services: null,
       hubName: null,
@@ -542,6 +634,7 @@ void main() {
         },
         starts: null,
         hubCandidates: null,
+        hubListedAt: null,
         homeHeard: null,
         services: null,
         hubName: null,
@@ -581,6 +674,7 @@ void main() {
       },
       starts: null,
       hubCandidates: null,
+      hubListedAt: null,
       homeHeard: null,
       services: null,
       hubName: null,

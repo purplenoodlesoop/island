@@ -13,7 +13,9 @@ import "package:island/island/edge.dart";
 import "package:island/island/keeper.dart";
 import "package:island/island/model/deployment.dart";
 import "package:island/island/model/held.dart";
+import "package:island/island/model/kept_hub.dart";
 import "package:island/island/model/network.dart";
+import "package:island/island/model/plan.dart";
 import "package:island/join/model/invitation.dart";
 import "package:island/join/model/joining.dart";
 import "package:island/lock/model/roster_check.dart";
@@ -639,6 +641,67 @@ void main() {
         walked([first, recovering], from: admitting, to: recovering),
         throwsA(isA<FormatException>()),
       );
+    });
+  });
+
+  group("home's kept candidates", () {
+    setUp(() {
+      Keeper.store = const DeviceStore();
+      FlutterSecureStorage.setMockInitialValues({});
+    });
+    final listedAt = DateTime.utc(2026, 12, 6, 9, 30);
+    final kept = KeptHub(
+      listedAt: listedAt,
+      candidates: const IListConst(["192.168.1.2:51820", "[fd00::2]:51820"]),
+    );
+
+    test("are read back after a restart", () async {
+      await const Keeper().keepHubCandidates(kept);
+      final read = await const Keeper().hubCandidates();
+      expect(read, kept);
+      final local = DateTime(2026, 12, 6, 10, 30);
+      await const Keeper().keepHubCandidates(kept.copyWith(listedAt: local));
+      final zoned = (await const Keeper().hubCandidates())!.listedAt;
+      expect(zoned.isUtc, isTrue);
+      expect(zoned.isAtSameMomentAs(local), isTrue);
+      const wifi = IListConst(["192.168.1.40 wlan0#1"]);
+      final up = listedAt.add(const Duration(days: 2));
+      final afresh = const Plan(
+        privateKey: "private=",
+        address: "10.20.0.22",
+        prefix: 24,
+        dns: "10.20.0.1",
+        hub: Side(
+          publicKey: "hub=",
+          presharedKey: "",
+          allowedIps: IListConst(["10.20.0.0/24"]),
+          endpoint: "203.0.113.1:51820",
+        ),
+        edge: Side(
+          publicKey: "edge=",
+          presharedKey: "",
+          allowedIps: IListConst(["10.20.0.3/32"]),
+        ),
+      ).cameUp(up).remembered(read).sited(wifi, up);
+      expect(afresh.hubReach, "203.0.113.1:51820");
+      expect(
+        afresh.routed(const {}, up.add(const Duration(seconds: 180))).hubReach,
+        "192.168.1.2:51820",
+      );
+    });
+
+    test("a directory listing none clears them", () async {
+      await const Keeper().keepHubCandidates(kept);
+      await const Keeper().keepHubCandidates(
+        KeptHub(listedAt: listedAt.add(const Duration(minutes: 1))),
+      );
+      expect(await const Keeper().hubCandidates(), isNull);
+    });
+
+    test("leaving the island deletes them", () async {
+      await const Keeper().keepHubCandidates(kept);
+      await const Keeper().forget();
+      expect(await const Keeper().hubCandidates(), isNull);
     });
   });
 }

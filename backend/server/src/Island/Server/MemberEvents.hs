@@ -8,7 +8,7 @@ import Control.Concurrent.STM (TVar, atomically, check, modifyTVar', newTVarIO, 
 import Control.Exception (throwIO)
 import Control.Monad (forever, unless, when)
 import Data.Either (isRight)
-import Data.Foldable (fold, for_)
+import Data.Foldable (fold, for_, traverse_)
 import Data.ProtoLens (defMessage)
 import Data.ProtoLens.Labels ()
 import Data.Text qualified as T
@@ -22,9 +22,10 @@ import Island.Server.IslandService (IslandClient (..))
 import Island.Server.Kem (decapsulate, keyPair)
 import Island.Server.Lock (LockPublic (..), Signature (..), verify)
 import Island.Server.MachineEvents (quietFor)
-import Island.Server.Neighbours (Mesh (..), adopt, changedBy, currentKey, handshakeOf, identityKey, meet, rollBack)
+import Island.Server.Neighbours (Mesh (..), adopt, changedBy, currentKey, handshakeOf, identityKey, meet, report, rollBack)
 import Island.Server.Sampler (Sampler, heard, listen)
 import Island.Server.Tagged (briefly, calling)
+import Island.Server.Wg (Wg (..))
 import Lens.Family2 ((&), (.~), (^.))
 
 {- | The edge's members stream: opened on start, again at once after one that served and lasted, and otherwise when the
@@ -65,22 +66,28 @@ comes alive, with one logged backstop after retryBackstop seconds.
 keepPairedWithHub :: Mesh -> LockPublic -> Int -> Sampler -> TVar Bool -> IO ()
 keepPairedWithHub mesh signing every sampler again = do
   listener <- listen sampler
-  forever do
-    atomically (writeTVar again False)
-    -- A key to home that no handshake followed in time (one paired just before a sleep) is rolled back first, so the
-    -- pairing does not start its handshake on a key that is about to be replaced and wait out WireGuard's retry.
-    rollBack mesh
-    succeeded <- pairWithHub mesh signing
-    due <- registerDelay (if succeeded then every * 1_000_000 else fromIntegral retryBackstop * 1_000_000)
-    let wanted transition = case transition of
-          Silent key -> key == mesh.hubKey
-          _ -> not succeeded && concerning mesh.hubKey transition && revives transition
-        waiting =
-          atomically ((Just <$> heard listener) `orElse` (Nothing <$ (readTVar again >>= check)) `orElse` (Just [] <$ (readTVar due >>= check))) >>= \case
-            Just [] -> unless succeeded (mesh.journal.write "no event came after a failed pairing with the hub; trying again")
-            Just transitions | not (any wanted transitions) -> waiting
-            _ -> pure ()
-    waiting
+  let go woken = do
+        atomically (writeTVar again False)
+        -- A key to home that no handshake followed in time (one paired just before a sleep) is rolled back first, so the
+        -- pairing does not start its handshake on a key that is about to be replaced and wait out WireGuard's retry.
+        rollBack mesh
+        -- After a wake or a network change the link to home starts afresh on its key: a handshake sent before the sleep
+        -- or on the old network keeps WireGuard's five-second retry, whose clock stands still while the device sleeps,
+        -- and would hold the pairing's first packet until it runs out.
+        when woken (currentKey mesh mesh.hubKey >>= traverse_ (report mesh . mesh.wg.restartPeer mesh.interface mesh.hubKey))
+        succeeded <- pairWithHub mesh signing
+        due <- registerDelay (if succeeded then every * 1_000_000 else fromIntegral retryBackstop * 1_000_000)
+        let wanted transition = case transition of
+              Silent key -> key == mesh.hubKey
+              _ -> not succeeded && concerning mesh.hubKey transition && revives transition
+            waiting =
+              atomically ((Just <$> heard listener) `orElse` (Nothing <$ (readTVar again >>= check)) `orElse` (Just [] <$ (readTVar due >>= check))) >>= \case
+                Just [] -> False <$ unless succeeded (mesh.journal.write "no event came after a failed pairing with the hub; trying again")
+                Just transitions | not (any wanted transitions) -> waiting
+                Just _ -> pure False
+                Nothing -> pure True
+        waiting >>= go
+  go False
 
 pairWithHub :: Mesh -> LockPublic -> IO Bool
 pairWithHub mesh signing = do

@@ -68,7 +68,8 @@ Chain, at once, in order:
 2. **Pair with home** over that link, or directly if home answers first. The
    command-line member first starts its link to home afresh on its key: a
    handshake sent before the sleep keeps WireGuard's five-second retry, whose
-   clock stands still while the device sleeps.
+   clock stands still while the device sleeps; a pairing already in flight
+   is ended and made again.
 3. **Reopen home's directory stream** with the device's new local candidates.
 4. **Ship logs** written while it slept.
 

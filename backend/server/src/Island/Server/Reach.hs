@@ -18,6 +18,7 @@ import Data.ProtoLens (defMessage)
 import Data.ProtoLens.Labels ()
 import Data.Set qualified as Set
 import Data.Text qualified as T
+import Data.Time.Clock.POSIX (getPOSIXTime)
 import Island.Core.Candidate (candidatesOf, chosen, introduced, ladderOf, remembered, restarted, roamed, shifted, step)
 import Island.Core.Dump (Endpoint (..), renderEndpoint)
 import Island.Core.Mesh (direct)
@@ -58,6 +59,8 @@ locate mesh signed = do
             starts = Map.fromList [(sighting.publicKey, sighting.start) | sighting <- sightings]
         before <- readTVarIO mesh.tables.candidates
         began <- readTVarIO mesh.tables.starts
+        -- When a neighbour left, to the nanosecond: its next handshake may come in the same second (since).
+        moment <- floor . (* 1_000_000_000) <$> getPOSIXTime
         seen <- readTVarIO mesh.tables.observed
         routed <- readTVarIO mesh.tables.routed
         kept <- readTVarIO mesh.tables.pairs
@@ -73,7 +76,7 @@ locate mesh signed = do
           writeTVar mesh.tables.starts (remembered (not . ByteString.null) began starts)
           modifyTVar' mesh.tables.restarts (Set.union (Set.fromList (filter (offers mesh) (again <> met))))
           modifyTVar' mesh.tables.trials (`Map.withoutKeys` Set.fromList moved)
-          modifyTVar' mesh.tables.left (Map.union (Map.fromList [(peer, now) | peer <- moved]))
+          modifyTVar' mesh.tables.left (Map.union (Map.fromList [(peer, moment) | peer <- moved]))
           modifyTVar' mesh.tables.routed (`Set.difference` Set.fromList moved)
           writeTVar mesh.tables.taking (Map.fromList [(sighting.publicKey, sighting.endpoint) | sighting <- sightings, Map.member sighting.publicKey mesh.machines])
           modifyTVar' mesh.tables.endpoints (Map.union (Map.fromList [(sighting.publicKey, sighting.endpoint) | sighting <- sightings, Map.notMember sighting.publicKey mesh.machines]))
@@ -121,4 +124,13 @@ since :: Mesh -> IO [(T.Text, Integer)]
 since mesh = do
   seen <- handshakes mesh
   left <- readTVarIO mesh.tables.left
-  pure [(peer, if any (>= handshake) (Map.lookup peer left) then 0 else handshake) | (peer, handshake) <- seen]
+  -- A handshake counts only if it came after the neighbour left (in nanoseconds). One in that very second is told apart
+  -- by the kernel's nanoseconds: a neighbour that starts again often handshakes within it, and its next handshake would
+  -- come only at the two-minute rekey.
+  let after peer handshake = case Map.lookup peer left of
+        Nothing -> pure True
+        Just at
+          | handshake * 1_000_000_000 > at -> pure True
+          | (handshake + 1) * 1_000_000_000 <= at -> pure False
+          | otherwise -> any (> at) <$> mesh.wg.handshakeAt mesh.interface peer
+  traverse (\(peer, handshake) -> (\counted -> (peer, if counted then handshake else 0)) <$> after peer handshake) seen

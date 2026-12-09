@@ -5,7 +5,7 @@ module Island.Server.MemberEvents
 
 import Control.Concurrent.Async (race)
 import Control.Concurrent.STM (TVar, atomically, check, modifyTVar', newTVarIO, orElse, readTVar, readTVarIO, registerDelay, writeTVar)
-import Control.Exception (throwIO)
+import Control.Exception (mask_, throwIO)
 import Control.Monad (forever, unless, when)
 import Data.Either (isRight)
 import Data.Foldable (fold, for_, traverse_)
@@ -75,18 +75,22 @@ keepPairedWithHub mesh signing every sampler again = do
         -- or on the old network keeps WireGuard's five-second retry, whose clock stands still while the device sleeps,
         -- and would hold the pairing's first packet until it runs out.
         when woken (currentKey mesh mesh.hubKey >>= traverse_ (report mesh . mesh.wg.restartPeer mesh.interface mesh.hubKey))
-        succeeded <- pairWithHub mesh signing
-        due <- registerDelay (if succeeded then every * 1_000_000 else fromIntegral retryBackstop * 1_000_000)
-        let wanted transition = case transition of
-              Silent key -> key == mesh.hubKey
-              _ -> not succeeded && concerning mesh.hubKey transition && revives transition
-            waiting =
-              atomically ((Just <$> heard listener) `orElse` (Nothing <$ (readTVar again >>= check)) `orElse` (Just [] <$ (readTVar due >>= check))) >>= \case
-                Just [] -> False <$ unless succeeded (mesh.journal.write "no event came after a failed pairing with the hub; trying again")
-                Just transitions | not (any wanted transitions) -> waiting
-                Just _ -> pure False
-                Nothing -> pure True
-        waiting >>= go
+        -- A wake or a network change during a pairing ends it and starts afresh: the pairing in flight was sent on the
+        -- old network, or just before the sleep, and its connection would wait out TCP's retries.
+        race (atomically (readTVar again >>= check)) (pairWithHub mesh signing) >>= \case
+          Left () -> go True
+          Right succeeded -> do
+            due <- registerDelay (if succeeded then every * 1_000_000 else fromIntegral retryBackstop * 1_000_000)
+            let wanted transition = case transition of
+                  Silent key -> key == mesh.hubKey
+                  _ -> not succeeded && concerning mesh.hubKey transition && revives transition
+                waiting =
+                  atomically ((Just <$> heard listener) `orElse` (Nothing <$ (readTVar again >>= check)) `orElse` (Just [] <$ (readTVar due >>= check))) >>= \case
+                    Just [] -> False <$ unless succeeded (mesh.journal.write "no event came after a failed pairing with the hub; trying again")
+                    Just transitions | not (any wanted transitions) -> waiting
+                    Just _ -> pure False
+                    Nothing -> pure True
+            waiting >>= go
   go False
 
 pairWithHub :: Mesh -> LockPublic -> IO Bool
@@ -104,7 +108,8 @@ pairWithHub mesh signing = do
     genuine <- verify signing (answerBytes mesh.own hubKey public (response ^. #kemCiphertext)) Signature{ed25519 = response ^. #ed25519Signature, mlDsa = response ^. #mlDsaSignature}
     unless genuine (throwIO (userError "the hub's answer is not signed by the hub"))
     secret <- decapsulate private (response ^. #kemCiphertext) >>= either (throwIO . userError . show) pure
-    either (throwIO . userError . show) (adopt mesh hubKey previous) (paired mesh.own hubKey secret)
+    -- Whole or not at all: a wake that cancels the pairing never leaves a key half adopted.
+    either (throwIO . userError . show) (mask_ . adopt mesh hubKey previous) (paired mesh.own hubKey secret)
   now <- systemClock.now
   handshake <- handshakeOf mesh hubKey
   either (\failure -> mesh.journal.write ("pairing with the hub failed: " <> T.pack (show failure) <> " (handshake " <> T.pack (show (now - handshake)) <> " s ago)")) pure outcome

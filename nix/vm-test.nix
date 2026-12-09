@@ -387,6 +387,9 @@ in
           hub_link = edge.succeed(f"echo {psk('${hubKey}')}").strip()
           # A real sleep freezes the processes and thaws them on a clock already right again. The VM's clock is set
           # only after it runs on, so the member is frozen around the pause, as the kernel would freeze it.
+          # WireGuard's own handshake log, so a slow wake shows which packet was lost.
+          for machine in (laptop, hub):
+              machine.succeed("mount -t debugfs none /sys/kernel/debug 2>/dev/null; echo 'module wireguard +p' > /sys/kernel/debug/dynamic_debug/control || true")
           laptop.succeed("systemctl freeze island-follow.service")
           laptop.send_monitor_command("stop")
           # Eleven minutes: past the edge's ten-minute backstop, while the hub's link to the edge rotates on.
@@ -400,12 +403,17 @@ in
           # PrepareForSleep(false) all the same.
           laptop.succeed(f"date -s @{since} > /dev/null && systemctl thaw island-follow.service && (systemctl suspend || true)")
           laptop.send_monitor_command("system_wakeup")
-          laptop.wait_until_succeeds(
-              f"[ $(wg show island latest-handshakes | grep -F '${edgeKey}' | cut -f2) -ge {since} ]"
-              f" && [ $(wg show island latest-handshakes | grep -F '${hubKey}' | cut -f2) -ge {since} ]"
-              " && ping -c1 -W1 10.20.0.1",
-              timeout=5,
-          )
+          try:
+              laptop.wait_until_succeeds(
+                  f"[ $(wg show island latest-handshakes | grep -F '${edgeKey}' | cut -f2) -ge {since} ]"
+                  f" && [ $(wg show island latest-handshakes | grep -F '${hubKey}' | cut -f2) -ge {since} ]"
+                  " && ping -c1 -W1 10.20.0.1",
+                  timeout=5,
+              )
+          except Exception:
+              for machine in (laptop, hub):
+                  print(machine.succeed("dmesg --time-format=iso | grep -i wireguard | tail -n 60 || true"))
+              raise
           whole = time.monotonic() - woke
           print(f"the laptop was whole {whole:.1f} s after waking")
           assert whole <= 5, f"the laptop was whole only {whole:.1f} s after waking"

@@ -33,18 +33,18 @@ import Proto.Island.V1.Island qualified as Wire
 
 answerOffers :: Hub -> Set.Set T.Text -> [Wire.PairOffer] -> IO ()
 answerOffers _ _ [] = pure ()
-answerOffers hub known offers = for_ (take 16 offers) (answerOne hub known relay)
+answerOffers hub known offers = for_ (take 16 offers) (answerOne hub known Restart relay)
  where
   relay answer = void (calling hub.remote "Answer" briefly \remote -> remote.answer answer)
 
 answerDirect :: Hub -> Set.Set T.Text -> Wire.PairOffer -> IO (Maybe Wire.AnswerRequest)
 answerDirect hub known offer = do
   answered <- newIORef Nothing
-  answerOne hub known (writeIORef answered . Just) offer
+  answerOne hub known InPlace (writeIORef answered . Just) offer
   readIORef answered
 
-answerOne :: Hub -> Set.Set T.Text -> (Wire.AnswerRequest -> IO ()) -> Wire.PairOffer -> IO ()
-answerOne hub known deliver offer = do
+answerOne :: Hub -> Set.Set T.Text -> Setting -> (Wire.AnswerRequest -> IO ()) -> Wire.PairOffer -> IO ()
+answerOne hub known setting deliver offer = do
   keys <- hub.wg.presharedKeys hub.config.interface
   now <- systemClock.now
   provenKey <- Map.lookup (offer ^. #fromKey) <$> readTVarIO hub.confirmed
@@ -74,7 +74,7 @@ answerOne hub known deliver offer = do
       key <- either (throwIO . userError . show) pure (paired hub.own from encapsulated.secret)
       let bytes = answerBytes from hub.own (offer ^. #kemPublicKey) encapsulated.ciphertext
       signature <- sign hub.signing bytes >>= maybe (throwIO (userError "the answer could not be signed")) pure
-      switchTo hub Switch{from, key, fallback = provenKey <|> current, current, at = now} $
+      switchTo hub Switch{from, key, fallback = provenKey <|> current, current, at = now, setting} $
         deliver
           ( defMessage
               & #offer .~ offer ^. #offer
@@ -95,16 +95,32 @@ data Switch = Switch
   , fallback :: Maybe T.Text
   , current :: Maybe T.Text
   , at :: Integer
+  , setting :: Setting
   }
+
+{- | How the hub puts a member's new key on its peer.
+
+'Restart' removes and adds the peer on the new key, for an answer the edge carries: every session and every handshake
+the old key made is gone with it, so the only handshake the hub can finish afterwards is one on the new key. It costs
+little, since a member sends its offer through the edge only while its link to home is down.
+
+'InPlace' sets the key on the live session, for an answer that travels on that session (Hub.Pair), which a new
+pre-shared key does not end.
+-}
+data Setting = Restart | InPlace
 
 {- | Sets a member's new key, then sends the answer that gives the member the same key. The key is set first: the member
 restarts its link on the new key the moment it reads the answer, and an initiation that reached the hub still on the
-previous key would wait out WireGuard's five-second retry. The answer travels on the live session, which a new
-pre-shared key does not end.
+previous key would wait out WireGuard's five-second retry.
 
-The handshake read right after the key is set, to the nanosecond, is the key's baseline: every handshake the kernel
-finishes after the key is set is on that key, so only a later handshake confirms it, never one on the old key in the
-same second (keepRollingBack).
+The handshake read right after the key is set, to the nanosecond, is the key's baseline, and only a later handshake
+confirms the key (keepRollingBack). The kernel stamps a handshake it answered only when the first data comes on it, and
+the pre-shared key went into that handshake when it was answered, so one answered on the old key just before the key
+was set can still pass the baseline. A restarted peer has no such handshake left: its baseline is none, and every later
+handshake is on the new key. A key set in place keeps it: there the member's request came on a session the hub had
+already stamped, and an old-key handshake passes the baseline only when the member began another one between sending
+the request and the hub setting the key, which it does only on a rekey or after a wake or a network change, and those
+make it pair again at once.
 
 An answer that never left leaves the member where it was, so the hub is put back as it was at once: WireGuard on the key
 it held, and the pending key and baseline as they were.
@@ -125,7 +141,9 @@ switchTo hub switch send = do
     atomically (modifyTVar' hub.baselines (Map.alter (const baselineBefore) switch.from))
     throwIO failure
  where
-  setOrSay = hub.wg.setKey hub.config.interface switch.from
+  setOrSay = case switch.setting of
+    Restart -> hub.wg.restartPeer hub.config.interface switch.from
+    InPlace -> hub.wg.setKey hub.config.interface switch.from
 
 keepRollingBack :: Hub -> IO ()
 keepRollingBack hub =

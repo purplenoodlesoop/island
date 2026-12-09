@@ -675,7 +675,12 @@ and short-lived:
   - goes back to the last key that carried a handshake when none follows a
     new one within three minutes, as members do, and never forgets that key
     while a newer one is unconfirmed, so a dropped, delayed or forged answer
-    costs a few minutes, never the link;
+    costs a few minutes, never the link. It counts as following a new key
+    only a handshake it could not have made on the old one: for an answer the
+    edge carries it starts the member's peer afresh on the new key, ending
+    every session and handshake of the old one, and for an answer on the
+    member's working link, which must keep that session, it sets the key in
+    place and counts only a handshake later than the one it held then;
   - takes pair offers from members over their working link first
     (`Hub.Pair`), so the edge carries a re-pairing only when that link is
     down, and knows an offer by a digest of its encapsulation key, so a

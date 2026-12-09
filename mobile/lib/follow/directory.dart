@@ -80,6 +80,7 @@ extension SignedDirectoryCheck on SignedDirectory {
                 ?Plan.endpointFrom(candidate.host, candidate.port),
             ]).unlock
           : null,
+      hubListedAt: fromHome ? issued : null,
       homeHeard: fromHome
           ? {
               for (final heard in listed.heard)
@@ -110,6 +111,7 @@ typedef Located = ({
   Map<String, List<String>>? candidates,
   Map<String, String>? starts,
   List<String>? hubCandidates,
+  DateTime? hubListedAt,
   Map<String, int>? homeHeard,
   List<Served>? services,
   Int64 rosterVersion,

@@ -91,6 +91,7 @@ void main() {
     candidates: null,
     starts: null,
     hubCandidates: null,
+    hubListedAt: null,
     homeHeard: null,
     services: null,
     hubName: null,

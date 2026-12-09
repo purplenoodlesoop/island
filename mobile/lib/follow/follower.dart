@@ -17,6 +17,7 @@ import "package:island/island/keeper.dart";
 import "package:island/island/model/applied.dart";
 import "package:island/island/model/deployment.dart";
 import "package:island/island/model/held.dart";
+import "package:island/island/model/kept_hub.dart";
 import "package:island/island/model/network.dart";
 import "package:island/island/model/plan.dart";
 import "package:island/island/model/status.dart";
@@ -306,6 +307,22 @@ final savedHub = Store<String?>.accum((ctx) {
   return null;
 }, debugLabel: "savedHub");
 
+const hubCandidatesAsked = Event<void>(debugLabel: "hubCandidatesAsked");
+
+final savedHubCandidates = Store<KeptHub?>.accum((ctx) {
+  ctx
+    ..on(hubCandidatesAsked, (_) async* {
+      yield ctx.read(held) is HeldMember
+          ? await keeper(ctx).hubCandidates()
+          : null;
+    }, concurrency: Concurrency.restart)
+    ..on(held, (_) async* {
+      hubCandidatesAsked(ctx);
+    });
+  hubCandidatesAsked(ctx);
+  return null;
+}, debugLabel: "savedHubCandidates");
+
 const ownKeyAsked = Event<String>(debugLabel: "ownKeyAsked");
 
 final ownKey = Store<String?>.accum((ctx) {
@@ -334,16 +351,23 @@ final approved = Store<bool>.derive((ctx) {
 }, debugLabel: "approved");
 
 final plan = Store<Plan?>.accum((ctx) {
-  Plan? fresh() => (switch ((held(ctx), ctx.read(deployment))) {
-    (HeldMember(:final privateKey, :final membership), final Deployment at) =>
-      switch ((membership.plan(privateKey, at), ctx.read(savedHub))) {
-        (final Plan planned, final String endpoint) => planned.movedHub(
-          endpoint,
-        ),
-        (final planned, _) => planned,
-      },
-    _ => null,
-  })?.copyWith(start: startedAfresh());
+  Plan? fresh() =>
+      (switch ((held(ctx), ctx.read(deployment))) {
+            (
+              HeldMember(:final privateKey, :final membership),
+              final Deployment at,
+            ) =>
+              switch ((membership.plan(privateKey, at), ctx.read(savedHub))) {
+                (final Plan planned, final String endpoint) => planned.movedHub(
+                  endpoint,
+                ),
+                (final planned, _) => planned,
+              },
+            _ => null,
+          })
+          ?.copyWith(start: startedAfresh())
+          .cameUp(DateTime.now())
+          .remembered(ctx.read(savedHubCandidates));
   IList<String>? reported;
   ctx
     ..on(held, (_) async* {
@@ -362,6 +386,14 @@ final plan = Store<Plan?>.accum((ctx) {
           when endpoint != null && current.hub.endpoint == null) {
         yield current.movedHub(endpoint);
       }
+    })
+    ..on(savedHubCandidates, (kept) async* {
+      if (ctx.current case final Plan current when kept != null) {
+        yield current.remembered(kept).hubChosen(DateTime.now());
+      }
+    })
+    ..on(tunnelStarted, (_) async* {
+      yield ctx.current?.cameUp(DateTime.now());
     })
     ..on(edgeRekeyed, (key) async* {
       yield ctx.current?.rekeyedEdge(key);
@@ -443,6 +475,9 @@ final plan = Store<Plan?>.accum((ctx) {
           kept: ctx.read(pairKeys).unlock,
           own: ctx.read(ownKey),
         );
+        if (next.hubKept case final KeptHub kept when kept != current.hubKept) {
+          await keeper(ctx).keepHubCandidates(kept);
+        }
         final again = current.startedAgain(seen);
         final first = current.firstStarted(seen);
         for (final fellow in current.neighbours.where(

@@ -22,8 +22,8 @@ module Island.Server.Neighbours
   ) where
 
 import Control.Applicative ((<|>))
-import Control.Concurrent.STM (TVar, atomically, modifyTVar', newTVarIO, readTVar, readTVarIO, writeTVar)
-import Control.Exception (throwIO)
+import Control.Concurrent.STM (TMVar, TVar, atomically, modifyTVar', newTMVarIO, newTVarIO, putTMVar, readTVar, readTVarIO, takeTMVar, writeTVar)
+import Control.Exception (bracket_, throwIO)
 import Control.Monad (unless, void, when)
 import Data.ByteString qualified as ByteString
 import Data.Foldable (fold, for_)
@@ -86,6 +86,8 @@ data Tables = Tables
   , observed :: TVar (Map.Map T.Text Endpoint)
   , starts :: TVar (Map.Map T.Text ByteString.ByteString)
   , restarts :: TVar (Set.Set T.Text)
+  , keying :: TMVar ()
+  -- ^ Held while a new key is adopted or a pending one rolled back, so neither undoes the other.
   }
 
 newTables :: IO Tables
@@ -108,6 +110,7 @@ newTables =
     <*> newTVarIO Map.empty
     <*> newTVarIO Map.empty
     <*> newTVarIO Set.empty
+    <*> newTMVarIO ()
 
 neighbours :: Mesh -> IO (Map.Map T.Text T.Text)
 neighbours mesh = do
@@ -135,7 +138,7 @@ install mesh peer = do
   for_ key \psk -> setPsk mesh peer psk (if null present then fmap chosen trial <|> public else Nothing)
 
 adopt :: Mesh -> T.Text -> Maybe T.Text -> T.Text -> IO ()
-adopt mesh peer previous key = do
+adopt mesh peer previous key = keyed mesh do
   now <- systemClock.now
   proven <- Map.lookup peer <$> readTVarIO mesh.tables.confirmed
   for_ (proven <|> previous) \old -> atomically (modifyTVar' mesh.tables.pending (Map.alter (\held -> Just (maybe old (\(kept, _, _) -> kept) held, now, key)) peer))
@@ -237,26 +240,34 @@ offers :: Mesh -> T.Text -> Bool
 offers mesh peer = mesh.own < peer || Map.member peer mesh.machines
 
 rollBack :: Mesh -> IO ()
-rollBack mesh = do
+rollBack mesh = keyed mesh do
   now <- systemClock.now
   waiting <- readTVarIO mesh.tables.pending
   seen <- handshakes mesh
   known <- readTVarIO mesh.tables.confirmed
   -- A key to home is installed by restarting the peer, which clears its handshake, so a handshake in the very second
-  -- of the pairing followed the new key. A neighbour's key is set in place, where only a later second proves it.
+  -- of the pairing followed the new key, provided it was read after the key: then the restart had already happened.
+  -- A neighbour's key is set in place, where only a later second proves it.
   let followed peer handshake at = handshake > at || peer == mesh.hubKey && handshake > 0 && handshake == at
-  for_ seen \(peer, handshake) -> do
+  for_ seen \(peer, seenFirst) -> do
     key <- currentKey mesh peer
+    handshake <- if Map.member peer waiting then handshakeOf mesh peer else pure seenFirst
     let after = case Map.lookup peer waiting of
           Just (_, at, expected) -> followed peer handshake at && key == Just expected
           Nothing -> Map.notMember peer known && handshake > 0 && now - handshake < 120
     when after do
       for_ key (atomically . modifyTVar' mesh.tables.confirmed . Map.insert peer)
       atomically (modifyTVar' mesh.tables.pending (Map.delete peer))
-  for_ (Map.toList waiting) \(peer, (previous, at, _)) -> do
+  for_ (Map.toList waiting) \(peer, entry@(previous, at, _)) -> do
     handshake <- handshakeOf mesh peer
-    when (not (followed peer handshake at) && now - at > 180) do
-      atomically (modifyTVar' mesh.tables.pending (Map.delete peer))
+    -- Taken only if the pending key is still the one read above: a pairing that has since replaced it is not undone.
+    taken <-
+      atomically do
+        still <- (== Just entry) . Map.lookup peer <$> readTVar mesh.tables.pending
+        let due = still && not (followed peer handshake at) && now - at > 180
+        when due (modifyTVar' mesh.tables.pending (Map.delete peer))
+        pure due
+    when taken do
       unless (peer == mesh.hubKey) (atomically (modifyTVar' mesh.tables.pairs (Map.insert peer previous)))
       -- Restarted, not set in place: a handshake sent on the rolled-back key would hold the next one for five seconds.
       report mesh (mesh.wg.restartPeer mesh.interface peer previous)
@@ -317,3 +328,6 @@ changedBy tables handled = do
     taken <- readTVar tables.taking
     routed <- readTVar tables.routed
     pure (roster, pairs, endpoints, candidates, seen, (starts, pending, confirmed, restarts, left), (taken, routed))
+
+keyed :: Mesh -> IO a -> IO a
+keyed mesh = bracket_ (atomically (takeTMVar mesh.tables.keying)) (atomically (putTMVar mesh.tables.keying ()))

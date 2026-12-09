@@ -5,10 +5,10 @@ module Island.Server.Answer
   ) where
 
 import Control.Applicative ((<|>))
-import Control.Concurrent.STM (atomically, check, newTVarIO, orElse, readTVar, readTVarIO, registerDelay, writeTVar)
+import Control.Concurrent.STM (atomically, check, modifyTVar', newTVarIO, orElse, readTVar, readTVarIO, registerDelay, writeTVar)
 import Control.Exception (throwIO)
 import Control.Monad (forever, void, when, (>=>))
-import Data.Either.Extra (eitherToMaybe)
+import Data.Either.Extra (eitherToMaybe, fromRight)
 import Data.Foldable (find, fold, for_)
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Map.Strict qualified as Map
@@ -74,8 +74,7 @@ answerOne hub known deliver offer = do
       key <- either (throwIO . userError . show) pure (paired hub.own from encapsulated.secret)
       let bytes = answerBytes from hub.own (offer ^. #kemPublicKey) encapsulated.ciphertext
       signature <- sign hub.signing bytes >>= maybe (throwIO (userError "the answer could not be signed")) pure
-      for_ (provenKey <|> current) \fallback -> keepPending hub.pairLock hub.config.state hub.pending (Map.alter (\held -> Just (maybe fallback (\(kept, _, _) -> kept) held, now, key)) from)
-      switchTo hub (from, key) (provenKey <|> current) $
+      switchTo hub Switch{from, key, fallback = provenKey <|> current, current, at = now} $
         deliver
           ( defMessage
               & #offer .~ offer ^. #offer
@@ -87,29 +86,46 @@ answerOne hub known deliver offer = do
       updatePairs hub.pairLock hub.config.state "pairs" hub.pairs (Map.insert from key)
     either (\failure -> hub.journal.write ("a pair offer was not answered: " <> T.pack (show failure))) (const (hub.journal.write ("paired with " <> from))) outcome
 
+{- | A member's new key, with what it replaces: the key to fall back to if no handshake follows, the key WireGuard
+holds now, and when the answer was made.
+-}
+data Switch = Switch
+  { from :: T.Text
+  , key :: T.Text
+  , fallback :: Maybe T.Text
+  , current :: Maybe T.Text
+  , at :: Integer
+  }
+
 {- | Sets a member's new key, then sends the answer that gives the member the same key. The key is set first: the member
 restarts its link on the new key the moment it reads the answer, and an initiation that reached the hub still on the
 previous key would wait out WireGuard's five-second retry. The answer travels on the live session, which a new
-pre-shared key does not end. An answer that never left leaves the member on its previous key, so the hub goes back to it
-at once.
+pre-shared key does not end.
+
+The handshake read right after the key is set, to the nanosecond, is the key's baseline: every handshake the kernel
+finishes after the key is set is on that key, so only a later handshake confirms it, never one on the old key in the
+same second (keepRollingBack).
+
+An answer that never left leaves the member where it was, so the hub is put back as it was at once: WireGuard on the key
+it held, and the pending key and baseline as they were.
 -}
-switchTo :: Hub -> (T.Text, T.Text) -> Maybe T.Text -> IO () -> IO ()
-switchTo hub (from, key) fallback send = do
-  setOrSay key >>= either (throwIO . userError . T.unpack . describeWgError) pure
-  -- Every handshake the kernel finishes after the key is set, and so every one after the answer, is on that key. When
-  -- none has come in the second the answer was made by now, the rest of that second counts as after it; otherwise only
-  -- a later second does.
-  states <- hub.wg.peers hub.config.interface
-  let latest = eitherToMaybe (maybe 0 (.latestHandshake) . find (\state -> state.publicKey == from) <$> states)
-      earlier held@(kept, at, expected) = if expected == key && any (< at) latest then (kept, at - 1, expected) else held
-  keepPending hub.pairLock hub.config.state hub.pending (Map.adjust earlier from)
+switchTo :: Hub -> Switch -> IO () -> IO ()
+switchTo hub switch send = do
+  before <- Map.lookup switch.from <$> readTVarIO hub.pending
+  baselineBefore <- Map.lookup switch.from <$> readTVarIO hub.baselines
+  setOrSay switch.key >>= either (throwIO . userError . T.unpack . describeWgError) pure
+  baseline <- eitherToMaybe <$> hub.wg.handshakeAt hub.config.interface switch.from
+  atomically (modifyTVar' hub.baselines (Map.alter (const baseline) switch.from))
+  -- The baseline is in place before the pending key shows, so rollBackOnce never judges this key by whole seconds.
+  for_ switch.fallback \fallback -> keepPending hub.pairLock hub.config.state hub.pending (Map.alter (\held -> Just (maybe fallback (\(kept, _, _) -> kept) held, switch.at, switch.key)) switch.from)
   delivered <- trySync send
   for_ (either Just (const Nothing) delivered) \failure -> do
-    for_ fallback (setOrSay >=> either (hub.journal.write . describeWgError) pure)
-    keepPending hub.pairLock hub.config.state hub.pending (Map.update (\held@(_, _, expected) -> if expected == key then Nothing else Just held) from)
+    for_ switch.current (setOrSay >=> either (hub.journal.write . describeWgError) pure)
+    keepPending hub.pairLock hub.config.state hub.pending (Map.alter (const before) switch.from)
+    atomically (modifyTVar' hub.baselines (Map.alter (const baselineBefore) switch.from))
     throwIO failure
  where
-  setOrSay = hub.wg.setKey hub.config.interface from
+  setOrSay = hub.wg.setKey hub.config.interface switch.from
 
 keepRollingBack :: Hub -> IO ()
 keepRollingBack hub =
@@ -131,19 +147,29 @@ rollBackOnce hub = do
   states <- readTVarIO hub.sampler.latest
   keys <- hub.wg.presharedKeys hub.config.interface
   waiting <- readTVarIO hub.pending
+  baselines <- readTVarIO hub.baselines
+  -- Read after the keys: a handshake later than the key's baseline came after the key was set, so it is on that key.
+  -- A key with no baseline (pending from before the agent started) is followed only in a later second.
+  let followed peer (_, at, _) seconds = case Map.lookup peer baselines of
+        Just baseline -> (> baseline) . fromRight 0 <$> hub.wg.handshakeAt hub.config.interface peer
+        Nothing -> pure (seconds > at)
+      settled peer seen = do
+        keepPending hub.pairLock hub.config.state hub.pending (Map.update (\held -> if held == seen then Nothing else Just held) peer)
+        atomically (modifyTVar' hub.baselines (Map.delete peer))
   for_ states \state -> for_ (either (const Nothing) (Map.lookup state.publicKey) keys) \key -> do
     proven <- Map.lookup state.publicKey <$> readTVarIO hub.confirmed
-    let after = case Map.lookup state.publicKey waiting of
-          Just (_, at, expected) -> state.latestHandshake > at && key == expected
-          Nothing -> null proven && state.latestHandshake > 0 && now - state.latestHandshake < 120
+    after <- case Map.lookup state.publicKey waiting of
+      Just seen@(_, _, expected) -> (&& key == expected) <$> followed state.publicKey seen state.latestHandshake
+      Nothing -> pure (null proven && state.latestHandshake > 0 && now - state.latestHandshake < 120)
     when after do
       when (proven /= Just key) (updatePairs hub.pairLock hub.config.state "confirmed" hub.confirmed (Map.insert state.publicKey key))
-      for_ (Map.lookup state.publicKey waiting) \seen -> keepPending hub.pairLock hub.config.state hub.pending (Map.update (\held -> if held == seen then Nothing else Just held) state.publicKey)
+      for_ (Map.lookup state.publicKey waiting) (settled state.publicKey)
   for_ (Map.toList waiting) \(peer, seen@(fallback, at, _)) -> do
     let handshake = maybe 0 (.latestHandshake) (find (\state -> state.publicKey == peer) states)
     unchanged <- (== Just seen) . Map.lookup peer <$> readTVarIO hub.pending
-    when (handshake <= at && now - max at hub.started > 180 && unchanged) do
+    came <- followed peer seen handshake
+    when (not came && now - max at hub.started > 180 && unchanged) do
       hub.wg.setKey hub.config.interface peer fallback >>= either (hub.journal.write . describeWgError) pure
       updatePairs hub.pairLock hub.config.state "pairs" hub.pairs (Map.insert peer fallback)
-      keepPending hub.pairLock hub.config.state hub.pending (Map.update (\held -> if held == seen then Nothing else Just held) peer)
+      settled peer seen
       hub.journal.write ("no handshake followed the new key with " <> peer <> "; back to the last one that worked")

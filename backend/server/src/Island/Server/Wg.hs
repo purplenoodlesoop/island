@@ -10,9 +10,10 @@ module Island.Server.Wg
 import Control.Concurrent (MVar, withMVar)
 import Control.Monad (void)
 import Data.Either.Extra (mapLeft)
+import Data.Foldable (find)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
-import Island.Core.Dump (DumpError, Endpoint, PeerState, parseDump, renderEndpoint)
+import Island.Core.Dump (DumpError, Endpoint, PeerState (..), parseDump, renderEndpoint)
 import Island.Core.Netlink (NetlinkError)
 import Island.Core.Peers (Wanted (..))
 import System.Exit (ExitCode (..))
@@ -43,6 +44,10 @@ data Wg = Wg
   , presharedKeys :: T.Text -> IO (Either WgError (Map.Map T.Text T.Text))
   , secret :: IO (Either WgError T.Text)
   , listenPort :: T.Text -> IO (Either WgError Int)
+  , handshakeAt :: T.Text -> T.Text -> IO (Either WgError Integer)
+  {- ^ A peer's latest handshake in nanoseconds since the epoch (0 for none), so one after a given moment is told apart
+  from one earlier in the same second. The command line knows only the second.
+  -}
   }
 
 class HasWg env where
@@ -114,6 +119,7 @@ systemWg binary scratch =
     , privateKey = \interface -> fmap T.strip <$> run ["show", interface, "private-key"]
     , secret = fmap T.strip <$> run ["genpsk"]
     , listenPort = \interface -> (>>= \output -> maybe (Left (WgFailed ["show", interface, "listen-port"] output)) Right (readMaybe (T.unpack (T.strip output)))) <$> run ["show", interface, "listen-port"]
+    , handshakeAt = \interface key -> fmap (maybe 0 ((* 1_000_000_000) . (.latestHandshake)) . find (\state -> state.publicKey == key)) . (>>= mapLeft Unreadable . parseDump) <$> run ["show", interface, "dump"]
     }
  where
   keyed output = Map.fromList [(key, psk) | line <- T.lines output, [key, psk] <- [T.splitOn "\t" line], psk /= "(none)"]

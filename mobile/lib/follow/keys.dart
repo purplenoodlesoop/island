@@ -114,7 +114,16 @@ final pairing = Store<String?>.accum((ctx) {
   // Re-pairing policy (docs/reactive.md, the clocks that stay): every link
   // gets a fresh key every two minutes. Pairing because something changed
   // happens on the event itself: the wake chain, a silent home link.
-  final timer = Timer.periodic(Rotation.every, (_) => pairingDue(ctx));
+  //
+  // A new key with home that no handshake followed means home is out of
+  // reach, not that the key is stale: until a handshake with home comes, the
+  // rotation leaves home alone and says so once. Events still pair at once.
+  ({String hub, DateTime since})? unreachable;
+  final timer = Timer.periodic(Rotation.every, (_) {
+    if (unreachable?.hub != ctx.read(plan)?.hub.publicKey) {
+      pairingDue(ctx);
+    }
+  });
   Pairer? pairer() {
     final at = ctx.read(deployment);
     final own = ctx.read(ownKey);
@@ -254,6 +263,13 @@ final pairing = Store<String?>.accum((ctx) {
     })
     ..on(handshakesRead, (read) async* {
       handshakeTimes = read;
+      if (unreachable case (:final hub, :final since)
+          when DateTime.fromMillisecondsSinceEpoch(
+            read[hub] ?? 0,
+          ).isAfter(since)) {
+        unreachable = null;
+        note(ctx, "follow", "home answers again");
+      }
       final current = ctx.read(plan);
       final now = DateTime.now();
       final keys = {
@@ -289,6 +305,15 @@ final pairing = Store<String?>.accum((ctx) {
           );
           if (peer == current?.hub.publicKey) {
             hubRekeyed(ctx, pending.previous);
+            if (unreachable?.hub != peer) {
+              unreachable = (hub: peer, since: pending.at);
+              note(
+                ctx,
+                "follow",
+                "home unreachable at ${current?.hub.endpoint ?? "no address"}: "
+                    "no new key on the two-minute rotation until it answers",
+              );
+            }
           } else {
             fellowRekeyed(ctx, (publicKey: peer, key: pending.previous));
           }

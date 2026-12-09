@@ -548,7 +548,11 @@ and short-lived:
   event (or the two-minute pairing) tries again and only it arms a backstop
   again. A failed pairing with home is tried
   again likewise when either link comes alive, and at the next two-minute
-  pairing. The command-line member does the same: a failed pairing with a
+  pairing. A new key with home that no handshake followed in three minutes
+  is rolled back and logged once as home unreachable at its endpoint; until
+  a handshake with home comes, the two-minute pairing leaves home alone,
+  while the events above still pair at once. For neighbours the command-line
+  member does the same: a failed pairing with a
   neighbour is tried again on the next news in home's directory or the
   edge's members stream (a message that changes what it holds; a
   stream's heartbeat is no news), a network change, or a link

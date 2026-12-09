@@ -30,7 +30,9 @@ on time.
 2. **Key freshness.** Rotating the edge key and re-pairing are security
    policy: a recorded session is undone only up to the last fresh key. They
    stay on their 2-minute schedule, as a policy, never as a way to notice
-   anything. A machine's SSH certificates are short-lived for the same
+   anything. In the apps a key with home that no handshake followed pauses
+   the schedule for home until one does: a key nothing can use rotates
+   nothing. A machine's SSH certificates are short-lived for the same
    reason, so the machine renews them, and reads the revocation list, on its
    own schedule.
 3. **Stream liveness.** A long stream speaks every 20 s whether or not it has

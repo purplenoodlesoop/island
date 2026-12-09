@@ -54,6 +54,10 @@ data Hub = Hub
   , publicEndpoint :: TVar (Maybe (T.Text, Int))
   , signing :: LockPrivate
   , pending :: TVar (Map.Map T.Text (T.Text, Integer, T.Text))
+  , baselines :: TVar (Map.Map T.Text Integer)
+  {- ^ For each pending key, its peer's handshake in nanoseconds read right after the key was set (Answer.switchTo).
+  Held in memory: a key pending from before a restart is followed only in a later second.
+  -}
   , confirmed :: TVar (Map.Map T.Text T.Text)
   , pairLock :: MVar ()
   , started :: Integer

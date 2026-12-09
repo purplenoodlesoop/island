@@ -15,6 +15,7 @@ import Data.Bifunctor (first)
 import Data.Bits (shift)
 import Data.ByteString qualified as ByteString
 import Data.ByteString.Base64 qualified as Base64
+import Data.Foldable (find)
 import Data.Functor ((<&>))
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
@@ -113,6 +114,12 @@ netlinkWg =
     , presharedKeys = \interface -> kernel (fmap (Map.fromList . fmap (\peer -> (encodeKey peer.publicKey, encodeKey peer.presharedKey)) . filter (ByteString.any (/= 0) . (.presharedKey)) . (.peers)) <$> deviceOf interface)
     , secret = Right . encodeKey <$> getEntropy 32
     , listenPort = \interface -> kernel ((>>= maybe (Left (MissingAttribute 6)) (Right . fromIntegral) . (.listenPort)) <$> deviceOf interface)
+    , handshakeAt = \interface key -> kernel do
+        device <- deviceOf interface
+        pure do
+          decoded <- decodeKey key
+          report <- device
+          pure (maybe 0 (\peer -> peer.handshake * 1_000_000_000 + peer.handshakeNanos) (find (\peer -> peer.publicKey == decoded) report.peers))
     }
  where
   kernel = fmap (first KernelFailed)

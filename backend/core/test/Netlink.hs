@@ -36,6 +36,7 @@ peerReport =
     <*> bytes 32
     <*> Gen.maybe destination
     <*> Gen.integral (Range.linear 0 4_000_000_000)
+    <*> Gen.integral (Range.linear 0 999_999_999)
     <*> Gen.list (Range.linear 0 4) allowed
     <*> Gen.word16 Range.linearBounded
 
@@ -73,7 +74,7 @@ prop_split_dumps_merge = property do
   report <- forAll deviceReport
   peer <- forAll peerReport
   more <- forAll (Gen.list (Range.linear 1 4) allowed)
-  let withAllowed entries = PeerReport{publicKey = peer.publicKey, presharedKey = peer.presharedKey, endpoint = peer.endpoint, handshake = peer.handshake, allowed = entries, keepalive = peer.keepalive}
+  let withAllowed entries = PeerReport{publicKey = peer.publicKey, presharedKey = peer.presharedKey, endpoint = peer.endpoint, handshake = peer.handshake, handshakeNanos = peer.handshakeNanos, allowed = entries, keepalive = peer.keepalive}
       withPeers peers = DeviceReport{publicKey = report.publicKey, privateKey = report.privateKey, listenPort = report.listenPort, peers = report.peers <> peers}
       whole = withPeers [withAllowed (peer.allowed <> more)]
       first = withPeers [peer]

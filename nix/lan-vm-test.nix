@@ -346,8 +346,9 @@ let
   startedAgain = ''
     with subtest("a member that starts again without its pairs makes its neighbour drop the direct link at once"):
         since = start_again(alpha, beta, beta_key)
-        beta.wait_until_succeeds(f"journalctl -u island-follow --since @{since} | grep -qF 'the hub lists {alpha_key} as started again'", timeout=30)
-        beta.succeed(f"! wg show island allowed-ips | grep -F '{alpha_key}' | grep -q '{alpha_address}/32'")
+        # The member logs this only after it cleared alpha's direct route. Sampling allowed-ips afterwards would race the
+        # pairing that follows, which can take alpha direct again within half a second.
+        beta.wait_until_succeeds(f"journalctl -u island-follow --since @{since} | grep -qF 'the hub lists {alpha_key} as started again: through the hub until it answers'", timeout=30)
         alpha.wait_until_succeeds(f"ping -c1 -W1 {beta_address}", timeout=20)
         beta.succeed(f"ping -c1 -W2 {alpha_address}")
         direct(alpha, beta_key, beta_address, "192.168.7.22", within=120)

@@ -12,28 +12,36 @@ void main() {
   );
 
   test("sealing matches the edge's", () {
-    const label = "island/v1 enrol request";
-    final reference = base64Decode(
+    const request = "island/v1 enrol request";
+    const reply = "island/v1 enrol reply";
+    final nonce = List.generate(12, (at) => 0xa0 + at);
+    final requested = base64Decode(
       "oKGio6SlpqeoqaqrhhOJpex7T+6sGTJST0njpGQEOSl5SBjLQLah+EuYyHFtGO1f"
       "qK4GelKttpyWRUduYotUEfNm+75sk4XKRQJjsiKVlq9rCYNE6dncw54RhWjqH8m16uUh",
     );
-    expect(shared.opened(label, reference), plain);
+    final replied = base64Decode(
+      "oKGio6Slpqeoqaqrx1/bjOfbVG9mm1h9uGOrvN1fW2w6Q0F1RNl46QqhhPhgd90ux9a3"
+      "r9m+cJ8MusCg9lpPM90E4sES3YCzMSmZhfIOblO2i+ZtfeEaMhVLPUG3B0zX+KzC",
+    );
+    final empty = base64Decode("oKGio6SlpqeoqaqrSuEhEOy615u5CZ3KPA0vKQ==");
+    expect(shared.sealed(request, plain, nonce: nonce), requested);
+    expect(shared.sealed(reply, plain, nonce: nonce), replied);
+    expect(shared.sealed(request, const [], nonce: nonce), empty);
+    expect(shared.opened(request, requested), plain);
+    expect(shared.opened(reply, replied), plain);
+    expect(shared.opened(request, empty), isEmpty);
+    expect(shared.opened(reply, requested), isNull);
     expect(
       shared.opened(
-        label,
-        base64Decode("oKGio6SlpqeoqaqrSuEhEOy615u5CZ3KPA0vKQ=="),
+        request,
+        requested.map((byte) => (byte + 1) & 0xff).toList(),
       ),
-      isEmpty,
-    );
-    expect(shared.opened("island/v1 enrol reply", reference), isNull);
-    expect(
-      shared.opened(label, reference.map((byte) => (byte + 1) & 0xff).toList()),
       isNull,
     );
-    expect(shared.opened(label, reference.sublist(0, 27)), isNull);
-    final sealed = shared.sealed(label, plain);
-    expect(shared.opened(label, sealed), plain);
-    expect(shared.sealed(label, plain), isNot(sealed));
+    expect(shared.opened(request, requested.sublist(0, 27)), isNull);
+    final sealed = shared.sealed(request, plain);
+    expect(shared.opened(request, sealed), plain);
+    expect(shared.sealed(request, plain), isNot(sealed));
   });
 
   test("an offer's proof matches the hub's", () {

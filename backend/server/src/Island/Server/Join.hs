@@ -28,6 +28,7 @@ import Island.Server.Random (Random (..), systemRandom)
 import Lens.Family2 ((&), (.~), (^.))
 import Peculiar.Rpc qualified as Rpc
 import Proto.Island.V1.Island qualified as Wire
+import System.Entropy (getEntropy)
 
 data Peer = Peer
   { publicKey :: T.Text
@@ -112,8 +113,8 @@ enrol Joining{name, publicKey} Target{..} =
             & #kemPublicKey .~ kemPublic
             & either (#code .~) (#pin .~) invitation
             :: Wire.EnrolSecrets
-    sealed <- seal sealing.secret "island/v1 enrol request" (encodeMessage secrets)
-    reply <- remote.enrol (defMessage & #edgeKemCiphertext .~ sealing.ciphertext & #sealed .~ sealed)
+    nonce <- getEntropy 12
+    reply <- remote.enrol (defMessage & #edgeKemCiphertext .~ sealing.ciphertext & #sealed .~ seal sealing.secret "island/v1 enrol request" nonce (encodeMessage secrets))
     membership <- maybe (throwIO (userError "the edge's reply did not open")) pure (unseal sealing.secret "island/v1 enrol reply" (reply ^. #sealed) >>= eitherToMaybe . decodeMessage)
     secret <- decapsulate kemPrivate (membership ^. #kemCiphertext) >>= either (throwIO . userError . show) pure
     keys <- either (throwIO . userError . show) pure (enrolled secret)

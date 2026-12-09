@@ -44,8 +44,9 @@ extension SharedSecret on Uint8List {
   }
 
   // ChaCha20-Poly1305 under a key of its own per label, a random nonce first.
-  Uint8List sealed(String label, List<int> plain) =>
-      _aead.encryptSync(plain, secretKey: _sealKey(label)).concatenation();
+  Uint8List sealed(String label, List<int> plain, {List<int>? nonce}) => _aead
+      .encryptSync(plain, secretKey: _sealKey(label), nonce: nonce)
+      .concatenation();
 
   Uint8List? opened(String label, List<int> sealed) {
     if (sealed.length < 28) {

@@ -401,23 +401,27 @@ prop_network_versions_chain = property do
 prop_sealing_matches_the_reference :: Property
 prop_sealing_matches_the_reference = withTests 1 $ property do
   let shared = ByteString.pack [0 .. 31]
+      nonce = ByteString.pack [0xa0 .. 0xab]
       plain = TE.encodeUtf8 "island sealed enrolment test, longer than one block of thirty-two bytes"
-  reference <- evalEither (Base64.decode "oKGio6SlpqeoqaqrhhOJpex7T+6sGTJST0njpGQEOSl5SBjLQLah+EuYyHFtGO1fqK4GelKttpyWRUduYotUEfNm+75sk4XKRQJjsiKVlq9rCYNE6dncw54RhWjqH8m16uUh")
+  request <- evalEither (Base64.decode "oKGio6SlpqeoqaqrhhOJpex7T+6sGTJST0njpGQEOSl5SBjLQLah+EuYyHFtGO1fqK4GelKttpyWRUduYotUEfNm+75sk4XKRQJjsiKVlq9rCYNE6dncw54RhWjqH8m16uUh")
+  reply <- evalEither (Base64.decode "oKGio6Slpqeoqaqrx1/bjOfbVG9mm1h9uGOrvN1fW2w6Q0F1RNl46QqhhPhgd90ux9a3r9m+cJ8MusCg9lpPM90E4sES3YCzMSmZhfIOblO2i+ZtfeEaMhVLPUG3B0zX+KzC")
   empty <- evalEither (Base64.decode "oKGio6SlpqeoqaqrSuEhEOy615u5CZ3KPA0vKQ==")
-  unseal shared "island/v1 enrol request" reference === Just plain
+  seal shared "island/v1 enrol request" nonce plain === request
+  seal shared "island/v1 enrol reply" nonce plain === reply
+  seal shared "island/v1 enrol request" nonce mempty === empty
+  unseal shared "island/v1 enrol request" request === Just plain
+  unseal shared "island/v1 enrol reply" reply === Just plain
   unseal shared "island/v1 enrol request" empty === Just mempty
-  unseal shared "island/v1 enrol reply" reference === Nothing
-  unseal shared "island/v1 enrol request" (ByteString.map (+ 1) reference) === Nothing
-  unseal shared "island/v1 enrol request" (ByteString.take 27 reference) === Nothing
+  unseal shared "island/v1 enrol reply" request === Nothing
+  unseal shared "island/v1 enrol request" (ByteString.map (+ 1) request) === Nothing
+  unseal shared "island/v1 enrol request" (ByteString.take 27 request) === Nothing
 
 prop_sealing_roundtrips :: Property
 prop_sealing_roundtrips = property do
   shared <- forAll (Gen.bytes (Range.singleton 32))
+  nonce <- forAll (Gen.bytes (Range.singleton 12))
   plain <- forAll (Gen.bytes (Range.linear 0 300))
-  sealed <- evalIO (seal shared "label" plain)
-  again <- evalIO (seal shared "label" plain)
-  unseal shared "label" sealed === Just plain
-  sealed /== again
+  unseal shared "label" (seal shared "label" nonce plain) === Just plain
 
 prop_call_tag_matches_the_reference :: Property
 prop_call_tag_matches_the_reference = withTests 1 $ property do

@@ -183,6 +183,54 @@ No traffic but the coordinator's messages ever reaches the edge.
     has been silent too for 180 seconds. Leaving that network moves home
     back to its public endpoint at once. `island follow` and `island
     machine` reach home only on its public endpoint.
+  - **Home's last known local candidates.** A member that comes onto home's
+    LAN while home's public endpoint does not answer it (a port forward
+    bound to the wrong card, a router without hairpin NAT) gets no fresh
+    directory, so the rule above has nothing to try. The apps therefore
+    keep home's local candidates from the last directory home signed for
+    them, with the time it was signed, in the device's secure storage beside
+    home's public endpoint, across restarts of the app and the tunnel. A
+    newer directory from home replaces them, one listing none clears them,
+    and leaving the island deletes them. A candidate from a directory less
+    than five minutes old is a rung as above. An older one, up to 30 days
+    old, is tried only once home has given no handshake for 180 seconds
+    (counted from the tunnel coming up when it has had none since), only on
+    a network that shares a /24 or /64 with it, and then exactly as the rung
+    above: ten seconds, 150 seconds of silence, kept silent with the network
+    under it, tried again on the same events. One older than 30 days is
+    never tried. A handshake on it brings home's directory over the link,
+    and that fresh directory takes over. The log says so, such as `home
+    silent for 180 s: trying home's last known address 192.168.1.2:51820
+    (listed 3 days ago)`. This reveals nothing new: the addresses are those
+    home signed for this device, they stay on it and go nowhere, and the
+    device sends only WireGuard initiations to them.
+  - **Home dials a member on its own LAN.** A member that cannot reach
+    home's public endpoint (a port forward bound to the wrong card, a router
+    without hairpin NAT) has no directory from home, so it cannot learn
+    home's local candidates. No channel carries them to it: home reaches out
+    instead. Home keeps the local candidates each member last reported to
+    it, for this alone and in memory, beyond the five minutes the directory
+    keeps them, and never puts the older ones in any directory. When a
+    member has had no handshake with home for 180 seconds and has reported
+    a candidate that shares a /24 or /64 with an address home holds, home
+    points its peer for that member at that candidate and sends it one
+    keepalive, so WireGuard starts a handshake from home's side; each
+    candidate gets ten seconds, in the order the member reported them, and
+    a handshake ends it.
+    The member's WireGuard takes home's LAN address from that handshake as
+    it roams any peer, and from then on the link works as any other: the
+    member reads home's directory over it, with home's candidates. Home
+    tries when a member's handshake goes stale, when home's own network
+    changes, and two minutes after its last try while the member stays
+    silent, and stops trying a member a day after its last handshake, until
+    it reports again. A public handshake from the member at any time moves
+    the endpoint back as WireGuard roams it. This reveals nothing new: home
+    sends only WireGuard initiations, only to addresses the member reported
+    itself and only on networks home sits on, nothing reaches the edge, and
+    only the member's key can answer. Each try reads in home's log, such as
+    `dialling phone on 192.168.1.160:51841: no handshake for 180 s`,
+    and its outcome, `phone answered on
+    192.168.1.160:51841` or `phone did not answer on its LAN`.
   - The apps listen on a fixed port, 51820 plus the last octet of their
     island address, so their candidates name a port that stays the same.
 - **Last heard.** The copy the hub serves itself also carries, for every
@@ -1428,7 +1476,10 @@ Settled trade-offs, so reviews do not reopen them:
   directly again once it opens; a member that starts again without its
   peers sends its neighbour, a member and the machine, through the hub
   within seconds and links directly with them again; a machine that stops
-  leaves its neighbours and keeps its hub peer. The island starts without the machine in its
+  leaves its neighbours and keeps its hub peer. Home also holds an address
+  on the members' LAN; with a member's path to home's public endpoint
+  blocked, home dials it on its LAN candidate and the member reaches home
+  over the LAN. The island starts without the machine in its
   descriptor: the edge's configuration adds it, the coordinator offers it,
   one lock key's proposal changes nothing, the edge delivering that
   proposal to the hub, or with a forged second signature, is refused, and

@@ -18,6 +18,9 @@
     # Its inputs stay its own: the programs are then what was tested here, whichever nixpkgs a host
     # has these follow. Kelp builds with one Go, and its core-flake brings that too.
     kelp.url = "github:purplenoodlesoop/kelp/5e7ded4732ffac2fc49ac4fb0621d0a574ab69c8";
+    # Oneofs as sealed classes, enums as Dart enums. Follows nothing: its patch
+    # is tested with its own pins.
+    protoc-gen-dart-adt.url = "github:purplenoodlesoop/protoc-gen-dart-adt";
   };
 
   outputs =
@@ -26,6 +29,7 @@
       nixpkgs,
       core-flake,
       kelp,
+      protoc-gen-dart-adt,
       ...
     }:
     let
@@ -38,6 +42,7 @@
     core-flake.lib.evalFlake {
       specialArgs = {
         inherit
+          protoc-gen-dart-adt
           kelp
           nixpkgs
           protocol

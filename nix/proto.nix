@@ -3,6 +3,7 @@
   kelp,
   protocol,
   pkgs,
+  protoc-gen-dart-adt,
   ...
 }:
 let
@@ -17,7 +18,7 @@ let
       {
         nativeBuildInputs = [
           pkgs.protobuf
-          pkgs.protoc-gen-dart
+          protoc-gen-dart-adt.packages.${pkgs.stdenv.hostPlatform.system}.default
         ];
       }
       ''

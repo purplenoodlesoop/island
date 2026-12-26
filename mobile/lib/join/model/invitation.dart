@@ -87,9 +87,9 @@ sealed class Invitation with _$Invitation {
     final request = EnrolSecrets(name: name, publicKey: publicKey);
     switch (this) {
       case InvitationCode(:final code):
-        request.code = code;
+        request.invitation = .code(code);
       case InvitationPin(:final pin):
-        request.pin = pin;
+        request.invitation = .pin(pin);
     }
     return request;
   }

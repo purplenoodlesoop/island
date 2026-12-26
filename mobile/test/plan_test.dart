@@ -221,8 +221,8 @@ void main() {
     expect(Invitation.typed("12a4"), isNull);
     final request = const Invitation.pin("0427")
         .request(name: "Phone", publicKey: "key=");
-    expect(request.pin, "0427");
-    expect(request.hasCode(), isFalse);
+    expect((request.invitation as EnrolSecretsInvitationPin).pin, "0427");
+    expect(request.invitation is EnrolSecretsInvitationCode, isFalse);
   });
 
   test("an apply says what changed, never a key", () {

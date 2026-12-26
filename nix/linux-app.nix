@@ -34,7 +34,7 @@ let
 
   app = pkgs.flutter.buildFlutterApplication {
     pname = "island";
-    version = "0.3.2";
+    version = "0.4.0";
     src = source;
     pubspecLock = lib.importJSON ../mobile/pubspec.lock.json;
     flutterBuildFlags = [ "--dart-define-from-file=${defines}" ];

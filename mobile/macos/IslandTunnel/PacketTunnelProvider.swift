@@ -371,7 +371,7 @@ extension PacketTunnelProvider {
             ages.append("\(name) \(WgQuick.age(at, now: now))")
             if pushed[key] != at || links[key] != alive {
                 pushed[key] = at
-                push(["event": "link", "key": key, "handshake": at * 1000])
+                push(["event": "link", "key": key, "handshake": at])
             }
             if alive {
                 pendingPeers.remove(key)
@@ -662,14 +662,14 @@ enum WgQuick {
     }
 
     static func alive(_ handshake: Int, now: Date) -> Bool {
-        handshake > 0 && now.timeIntervalSince1970 - TimeInterval(handshake) < PacketTunnelProvider.aliveFor
+        handshake > 0 && now.timeIntervalSince1970 - TimeInterval(handshake) / 1000 < PacketTunnelProvider.aliveFor
     }
 
     static func age(_ handshake: Int, now: Date) -> String {
         guard handshake > 0 else {
             return "never"
         }
-        let seconds = max(0, Int(now.timeIntervalSince1970) - handshake)
+        let seconds = max(0, Int(now.timeIntervalSince1970) - handshake / 1000)
         return seconds < 120 ? "\(seconds) s ago" : "\(seconds / 60) min ago"
     }
 
@@ -732,6 +732,8 @@ enum WgQuick {
         return interface.map { TunnelConfiguration(name: "island", interface: $0, peers: peers) }
     }
 
+    // In milliseconds: a link that starts over has its handshake within the
+    // same second, and a time without the rest of it would come before that.
     static func lastHandshakes(_ runtime: String) -> [String: Int] {
         var result: [String: Int] = [:]
         var key: String?
@@ -741,7 +743,9 @@ enum WgQuick {
             if parts[0] == "public_key" {
                 key = parts[1]
             } else if parts[0] == "last_handshake_time_sec", let key, let seconds = Int(parts[1]) {
-                result[key] = seconds
+                result[key] = seconds * 1000
+            } else if parts[0] == "last_handshake_time_nsec", let key, let nanoseconds = Int(parts[1]) {
+                result[key, default: 0] += nanoseconds / 1_000_000
             }
         }
         return result
@@ -774,9 +778,9 @@ enum WgQuick {
 
     static func handshakes(_ runtime: String) -> String {
         var result: [String: Int] = [:]
-        for (hex, seconds) in lastHandshakes(runtime) {
+        for (hex, at) in lastHandshakes(runtime) {
             if let key = Data(hex: hex)?.base64EncodedString() {
-                result[key] = seconds * 1000
+                result[key] = at
             }
         }
         let data = (try? JSONSerialization.data(withJSONObject: result)) ?? Data("{}".utf8)

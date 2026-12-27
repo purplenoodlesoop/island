@@ -384,8 +384,9 @@ abstract class Plan with _$Plan {
       : this;
 
   /// The neighbour goes through home until a handshake comes, for which its
-  /// peer begins anew at the address it was reached at. With a new start all of them do, since each that hears of it gives up its own
-  /// direct link here, and takes nothing over it until then.
+  /// peer begins anew at the address it was reached at. With a new start all of
+  /// them do, since each that hears of it gives up its own direct link here, and
+  /// takes nothing over it until then.
   Plan unanswered(String key, DateTime now, {String? start}) {
     final left = start == null ? {key}.lock : direct;
     return copyWith(

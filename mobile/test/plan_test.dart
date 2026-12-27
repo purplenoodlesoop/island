@@ -210,6 +210,14 @@ void main() {
         .located(seen({laptopKey: "198.51.100.8:40000"}))
         .routed({laptopKey: moment(-40)}, now);
     expect(direct.direct, {laptopKey});
+    expect(direct.unanswered("another", now).direct, {
+      laptopKey,
+    }, reason: "only the one that does not answer");
+    expect(
+      direct.unanswered("another", now, start: "again").direct,
+      isEmpty,
+      reason: "all give up the link of one that starts again",
+    );
     final through = direct.unanswered(laptopKey, now, start: "again");
     expect(through.direct, isEmpty);
     expect(through.start, "again");

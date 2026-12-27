@@ -384,19 +384,23 @@ abstract class Plan with _$Plan {
       : this;
 
   /// The neighbour goes through home until a handshake comes. Its peer stays
-  /// as it is, so WireGuard goes on trying the address it was reached at.
-  Plan unanswered(String key, DateTime now, {required String start}) =>
-      copyWith(
-        neighbours: neighbours
-            .map(
-              (fellow) => fellow.publicKey == key
-                  ? fellow.copyWith(leftAt: now)
-                  : fellow,
-            )
-            .toIList(),
-        direct: direct.remove(key),
-        start: start,
-      );
+  /// as it is, so WireGuard goes on trying the address it was reached at. With
+  /// a new start all of them do, since each that hears of it gives up its own
+  /// direct link here, and takes nothing over it until then.
+  Plan unanswered(String key, DateTime now, {String? start}) {
+    final left = start == null ? {key}.lock : direct;
+    return copyWith(
+      neighbours: neighbours
+          .map(
+            (fellow) => left.contains(fellow.publicKey)
+                ? fellow.copyWith(leftAt: now)
+                : fellow,
+          )
+          .toIList(),
+      direct: direct.removeAll(left),
+      start: start ?? this.start,
+    );
+  }
 
   Plan sited(IList<String> own, [DateTime? at]) =>
       copyWith(locals: own).hubChosen(at ?? DateTime.now());

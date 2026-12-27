@@ -18,6 +18,7 @@ import "package:island/island/model/applied.dart";
 import "package:island/island/model/deployment.dart";
 import "package:island/island/model/held.dart";
 import "package:island/island/model/kept_hub.dart";
+import "package:island/island/model/ladder.dart";
 import "package:island/island/model/network.dart";
 import "package:island/island/model/plan.dart";
 import "package:island/island/model/status.dart";
@@ -365,6 +366,7 @@ final plan = Store<Plan?>.accum((ctx) {
           .cameUp(DateTime.now())
           .remembered(ctx.read(savedHubCandidates));
   IList<String>? reported;
+  DateTime? toldAt;
   ctx
     ..on(held).set((_) => fresh())
     ..on(deployment).set(
@@ -518,10 +520,16 @@ final plan = Store<Plan?>.accum((ctx) {
         );
         // The neighbour may have nothing to send and so notice nothing, and it
         // takes what comes from this device through home only once it has given
-        // the direct link up too. Home passes a new start on at once.
+        // the direct link up too. Home passes a new start on at once, to all.
+        final now = DateTime.now();
+        final tells =
+            toldAt == null || now.difference(toldAt!) >= Trial.restFor;
         yield (_) =>
-            current.unanswered(key, DateTime.now(), start: startedAfresh());
-        homeDirectoryDue(ctx);
+            current.unanswered(key, now, start: tells ? startedAfresh() : null);
+        if (tells) {
+          toldAt = now;
+          homeDirectoryDue(ctx);
+        }
       }
     })
     ..on(localsRead).set((own) => ctx.current?.sited(reported ?? own))

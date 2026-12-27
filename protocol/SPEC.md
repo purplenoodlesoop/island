@@ -113,8 +113,10 @@ No traffic but the coordinator's messages ever reaches the edge.
     WireGuard goes on trying the same address, and the /32 comes back on the
     next handshake. The neighbour may have nothing to send and so see nothing,
     and it takes what comes through the hub only once it has given the direct
-    link up as well, so the app also reports a new start (below), on which every
-    other member and machine does that. The log says `laptop does not answer
+    link up as well, so the app also reports a new start (below), at most every
+    two minutes, on which every other member and machine does that. So the app
+    then sends all of them everything through the hub, until each has a new
+    handshake. The log says `laptop does not answer
     directly: through home until it does`. Nothing changes on the wire, and an
     app or a machine on an older version understands it.
   - The apps also follow the device's own network: Android's connectivity

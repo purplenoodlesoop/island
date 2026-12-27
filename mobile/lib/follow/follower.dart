@@ -56,6 +56,9 @@ final homeDigest = Store<List<int>?>.accum((ctx) {
 final pairsAsked = Event<void>();
 final handshakesRead = Event<Map<String, int>>();
 final fellowUnconfirmed = Event<String>();
+
+/// What was sent to a neighbour directly is not answered.
+final fellowUnanswered = Event<String>();
 final fellowStartedAgain = Event<String>();
 final handshakesMissed = Event<void>();
 final tunnelRead = Event<({String? digest})>();
@@ -499,6 +502,26 @@ final plan = Store<Plan?>.accum((ctx) {
               "answers again",
         );
         yield (_) => current.unconfirmed(key, DateTime.now());
+      }
+    })
+    ..on(fellowUnanswered).parallel((key) async* {
+      if (ctx.current case final Plan current
+          when current.direct.contains(key)) {
+        final name = current.neighbours
+            .where((fellow) => fellow.publicKey == key)
+            .map((fellow) => fellow.name)
+            .join();
+        note(
+          ctx,
+          "follow",
+          "$name does not answer directly: through home until it does",
+        );
+        // The neighbour may have nothing to send and so notice nothing, and it
+        // takes what comes from this device through home only once it has given
+        // the direct link up too. Home passes a new start on at once.
+        yield (_) =>
+            current.unanswered(key, DateTime.now(), start: startedAfresh());
+        homeDirectoryDue(ctx);
       }
     })
     ..on(localsRead).set((own) => ctx.current?.sited(reported ?? own))

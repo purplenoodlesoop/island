@@ -776,6 +776,9 @@ program with nothing but the library holds 223 KiB of heap, with today's Go 202,
     `GoBackend`'s handshakes every five seconds and publishes only the
     transitions of the core's sampler (a new handshake, alive, silent after
     180 seconds, forgotten), a new handshake and a silence each as a `link`;
+    a direct neighbour that leaves something unanswered for 15 seconds as
+    `unanswered`, which the Mac's sampler pushes too (`Unanswered`, a function
+    of the bytes that came and went, on a clock that stands still in sleep);
     and every line the plugin itself logs (not the app's own lines, which
     the app already knows). A new listener gets the state and every link the
     sampler holds at once, and each engine the plugin is attached to (the

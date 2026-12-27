@@ -199,6 +199,26 @@ void main() {
     expect(fresh.met(const IListConst([])).direct, isEmpty);
   });
 
+  test("a neighbour that does not answer goes through home until a new "
+      "handshake", () {
+    final now = DateTime(2026, 11, 26, 12);
+    int moment(int seconds) =>
+        now.add(Duration(seconds: seconds)).millisecondsSinceEpoch;
+    final direct = plan
+        .met(IList([laptop.fellow(null, at)!]))
+        .rekeyedFellow(laptopKey, psk)
+        .located(seen({laptopKey: "198.51.100.8:40000"}))
+        .routed({laptopKey: moment(-40)}, now);
+    expect(direct.direct, {laptopKey});
+    final through = direct.unanswered(laptopKey, now, start: "again");
+    expect(through.direct, isEmpty);
+    expect(through.start, "again");
+    // WireGuard goes on trying the same address.
+    expect(through.config, contains("Endpoint = 198.51.100.8:40000"));
+    expect(through.routed({laptopKey: moment(-40)}, now).direct, isEmpty);
+    expect(through.routed({laptopKey: moment(1)}, now).direct, {laptopKey});
+  });
+
   test("a pair's key survives the neighbour list being sent again", () {
     final met = plan
         .met(IList([laptop.fellow(null, at)!]))

@@ -131,6 +131,7 @@ void main() {
       [
         {"event": "state", "state": "connected"},
         {"event": "link", "key": "home", "handshake": 1795700000000},
+        {"event": "unanswered", "key": "laptop"},
         {"event": "wake"},
         {"event": "log", "line": "a line"},
         {"event": "state", "state": "sideways"},
@@ -140,6 +141,7 @@ void main() {
       [
         const TunnelStateChanged(TunnelState.connected),
         const LinkChanged("home", 1795700000000),
+        const LinkUnanswered("laptop"),
         const DeviceWoke(),
         const LogWritten("a line"),
         null,

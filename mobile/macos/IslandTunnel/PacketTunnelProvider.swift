@@ -47,6 +47,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private var homeDNS = false
     private var switching = false
     private var links: [String: Bool] = [:]
+    private var answering: [String: Unanswered.Seen] = [:]
     private var agesLogged = Date.distantPast
 
     override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
@@ -176,8 +177,10 @@ extension PacketTunnelProvider {
             self.dropNeighboursIfAlone()
             self.adapter.getRuntimeConfiguration { runtime in
                 let heard = WgQuick.lastHandshakes(runtime ?? "")
+                let traffic = WgQuick.traffic(runtime ?? "")
                 DispatchQueue.main.async {
                     self.judge(heard)
+                    self.answers(traffic, heard)
                 }
             }
         }
@@ -333,6 +336,23 @@ extension PacketTunnelProvider {
         logPartial = Data(logPartial[logPartial.index(after: end)...])
         for line in String(decoding: whole, as: UTF8.self).split(separator: "\n") {
             push(["event": "log", "line": String(line)])
+        }
+    }
+
+    private func answers(_ traffic: [String: Unanswered.Traffic], _ heard: [String: Int]) {
+        guard let running else {
+            return
+        }
+        let edge = TunnelKeychain.edgeAddress()
+        // A neighbour with no address of its own here is not reached directly.
+        let neighbours = running.peers.filter { WgQuick.role($0, in: running, edge: edge) == "neighbour" && !$0.allowedIPs.isEmpty }
+        let read = Dictionary(neighbours.compactMap { peer in traffic[peer.publicKey.hexKey].map { (peer.publicKey.hexKey, $0) } }) { $1 }
+        let (after, unanswered) = Unanswered.read(at: ProcessInfo.processInfo.systemUptime, read, before: answering)
+        answering = after
+        for peer in neighbours where unanswered.contains(peer.publicKey.hexKey) {
+            let key = peer.publicKey.base64Key
+            IslandLog.record(.tunnel, "neighbour \(key.prefix(8)) does not answer: last handshake \(WgQuick.age(heard[peer.publicKey.hexKey] ?? 0, now: Date()))")
+            push(["event": "unanswered", "key": key])
         }
     }
 
@@ -722,6 +742,24 @@ enum WgQuick {
         return result
     }
 
+    static func traffic(_ runtime: String) -> [String: Unanswered.Traffic] {
+        var result: [String: Unanswered.Traffic] = [:]
+        var key: String?
+        for line in runtime.split(separator: "\n") {
+            let parts = line.split(separator: "=", maxSplits: 1).map(String.init)
+            guard parts.count == 2 else { continue }
+            if parts[0] == "public_key" {
+                key = parts[1]
+                result[parts[1]] = Unanswered.Traffic(received: 0, sent: 0)
+            } else if parts[0] == "rx_bytes", let key, let bytes = Int64(parts[1]) {
+                result[key]?.received = bytes
+            } else if parts[0] == "tx_bytes", let key, let bytes = Int64(parts[1]) {
+                result[key]?.sent = bytes
+            }
+        }
+        return result
+    }
+
     static func listenPort(_ runtime: String) -> Int? {
         runtime.split(separator: "\n")
             .first { $0.hasPrefix("listen_port=") }
@@ -897,5 +935,43 @@ enum IslandLog {
         defer { close(file) }
         let bytes = Array(line.utf8)
         _ = bytes.withUnsafeBufferPointer { write(file, $0.baseAddress, $0.count) }
+    }
+}
+
+// Which peers leave what is sent to them without an answer, as the phone's
+// Unanswered.kt has it, in seconds. Only a keepalive asks for no answer.
+enum Unanswered {
+    static let patience: TimeInterval = 15
+    private static let keepalive: Int64 = 32
+
+    struct Traffic: Equatable {
+        var received: Int64
+        var sent: Int64
+    }
+
+    struct Seen: Equatable {
+        var traffic: Traffic
+        var since: TimeInterval?
+        var told = false
+    }
+
+    // The peers as they stand now, and those that have just run out of patience.
+    static func read(at now: TimeInterval, _ peers: [String: Traffic], before: [String: Seen]) -> ([String: Seen], [String]) {
+        var after: [String: Seen] = [:]
+        for (key, traffic) in peers {
+            guard var seen = before[key], traffic.sent >= seen.traffic.sent, traffic.received == seen.traffic.received else {
+                after[key] = Seen(traffic: traffic)
+                continue
+            }
+            let sent = traffic.sent - seen.traffic.sent
+            seen.traffic = traffic
+            if let since = seen.since {
+                seen.told = seen.told || now - since >= patience
+            } else if sent != 0, sent != keepalive {
+                seen.since = now
+            }
+            after[key] = seen
+        }
+        return (after, after.filter { $1.told && before[$0]?.told != true }.map(\.key))
     }
 }

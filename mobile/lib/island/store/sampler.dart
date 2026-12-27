@@ -52,6 +52,8 @@ final linkSampler = Store<bool>.accum((ctx) {
       case LinkChanged(:final publicKey, :final handshake):
         heard = {...heard, publicKey: handshake};
         handshakesRead(ctx, Map.unmodifiable(heard));
+      case LinkUnanswered(:final publicKey):
+        fellowUnanswered(ctx, publicKey);
       case DeviceWoke():
         deviceWoke(ctx);
       case LogWritten():

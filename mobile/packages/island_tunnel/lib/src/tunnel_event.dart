@@ -12,6 +12,7 @@ sealed class TunnelEvent {
     },
     {"event": "link", "key": final String key, "handshake": final int at} =>
       LinkChanged(key, at),
+    {"event": "unanswered", "key": final String key} => LinkUnanswered(key),
     {"event": "wake"} => const DeviceWoke(),
     {"event": "log", "line": final String line} => LogWritten(line),
     _ => null,
@@ -45,6 +46,19 @@ final class LinkChanged extends TunnelEvent {
 
   @override
   int get hashCode => Object.hash(publicKey, handshake);
+}
+
+final class LinkUnanswered extends TunnelEvent {
+  const LinkUnanswered(this.publicKey);
+
+  final String publicKey;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LinkUnanswered && other.publicKey == publicKey;
+
+  @override
+  int get hashCode => publicKey.hashCode;
 }
 
 final class DeviceWoke extends TunnelEvent {

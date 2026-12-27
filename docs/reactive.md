@@ -26,7 +26,9 @@ on time.
    handshakes. Each machine and each tunnel keeps one sampler that reads the
    interface and publishes only transitions: a peer's endpoint changed, a link
    became alive, a link went silent (no handshake for 180 s, WireGuard's
-   reject-after time). Nothing else reads `wg`.
+   reject-after time). An app's sampler also reads what came and went, and
+   says when a direct neighbour leaves something unanswered for 15 s. Nothing
+   else reads `wg`.
 2. **Key freshness.** Rotating the edge key and re-pairing are security
    policy: a recorded session is undone only up to the last fresh key. They
    stay on their 2-minute schedule, as a policy, never as a way to notice

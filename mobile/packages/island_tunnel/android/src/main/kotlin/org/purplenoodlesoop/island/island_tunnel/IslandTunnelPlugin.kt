@@ -370,6 +370,8 @@ object Island : Tunnel {
     private var homeDns: Boolean? = null
     private var divertedTo = ""
     private var seen = emptyMap<String, Sampler.Seen>()
+    private var answering = emptyMap<String, Unanswered.Seen>()
+    private var answering: Map<String, Unanswered.Seen> = emptyMap()
     private var agesLogged = 0L
     private const val LOOK_EVERY = 5L
     private const val AGES_EVERY = 60_000L
@@ -568,6 +570,18 @@ object Island : Tunnel {
             }
         }
         Sampler.pushes(before, after, transitions).forEach { (key, handshake) -> Pushes.link(key, handshake) }
+        // A neighbour with no address of its own here is not reached directly.
+        val direct = config.peers.filter { role(it, config, edge) == "neighbour" && it.allowedIps.isNotEmpty() }
+        val traffic =
+            direct.mapNotNull { peer ->
+                statistics.peer(peer.publicKey)?.let { peer.publicKey.toBase64() to Unanswered.Traffic(it.rxBytes, it.txBytes) }
+            }.toMap()
+        val (answering, unanswered) = Unanswered.read(SystemClock.uptimeMillis(), traffic, this.answering)
+        this.answering = answering
+        unanswered.forEach { key ->
+            IslandLog.record("tunnel", "${names[key]} does not answer: last handshake ${age(heard[key] ?: 0L, now)}")
+            Pushes.unanswered(key)
+        }
         val ages = config.peers.map { peer -> "${names[peer.publicKey.toBase64()]} ${age(heard[peer.publicKey.toBase64()] ?: 0L, now)}" }
         if (now - agesLogged >= AGES_EVERY) {
             agesLogged = now
@@ -925,6 +939,8 @@ object Pushes {
     fun state(state: String) = push(stateOf(state))
 
     fun link(key: String, handshake: Long) = push(linkOf(key, handshake))
+
+    fun unanswered(key: String) = push(mapOf("event" to "unanswered", "key" to key))
 
     fun log(line: String) = push(mapOf("event" to "log", "line" to line))
 

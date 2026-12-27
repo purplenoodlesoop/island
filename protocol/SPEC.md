@@ -104,6 +104,17 @@ No traffic but the coordinator's messages ever reaches the edge.
     to the neighbour only on a fresh handshake and back after 180 seconds
     without one, as before, so a candidate that does not answer costs ten
     seconds and the hub carries the traffic meanwhile.
+  - A direct link can die without either network changing. When an app has sent
+    a neighbour something that asks for an answer (data, or a handshake; only a
+    keepalive asks for none) and nothing at all has come from it for 15
+    seconds, it moves that /32 to the hub at once. The peer stays as it is, so
+    WireGuard goes on trying the same address, and the /32 comes back on the
+    next handshake. The neighbour may have nothing to send and so see nothing,
+    and it takes what comes through the hub only once it has given the direct
+    link up as well, so the app also reports a new start (below), on which every
+    other member and machine does that. The log says `laptop does not answer
+    directly: through home until it does`. Nothing changes on the wire, and an
+    app or a machine on an older version understands it.
   - The apps also follow the device's own network: Android's connectivity
     callbacks, the Mac's path monitor and Linux's netlink address and route
     messages report the device's addresses whenever they change. A

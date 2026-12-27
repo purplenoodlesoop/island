@@ -383,6 +383,21 @@ abstract class Plan with _$Plan {
         )
       : this;
 
+  /// The neighbour goes through home until a handshake comes. Its peer stays
+  /// as it is, so WireGuard goes on trying the address it was reached at.
+  Plan unanswered(String key, DateTime now, {required String start}) =>
+      copyWith(
+        neighbours: neighbours
+            .map(
+              (fellow) => fellow.publicKey == key
+                  ? fellow.copyWith(leftAt: now)
+                  : fellow,
+            )
+            .toIList(),
+        direct: direct.remove(key),
+        start: start,
+      );
+
   Plan sited(IList<String> own, [DateTime? at]) =>
       copyWith(locals: own).hubChosen(at ?? DateTime.now());
 

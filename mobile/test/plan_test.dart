@@ -221,7 +221,7 @@ void main() {
     final through = direct.unanswered(laptopKey, now, start: "again");
     expect(through.direct, isEmpty);
     expect(through.start, "again");
-    // WireGuard goes on trying the same address.
+    // The same address is tried again.
     expect(through.config, contains("Endpoint = 198.51.100.8:40000"));
     expect(through.routed({laptopKey: moment(-40)}, now).direct, isEmpty);
     expect(through.routed({laptopKey: moment(1)}, now).direct, {laptopKey});

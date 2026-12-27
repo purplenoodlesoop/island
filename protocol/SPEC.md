@@ -109,16 +109,18 @@ No traffic but the coordinator's messages ever reaches the edge.
     keepalive asks for none) and nothing has come from it for 15 seconds, it
     moves that /32 to the hub at once. Keepalives count as nothing while the
     app sends again and again, since a neighbour that hears nothing sends them
-    all the same. The peer stays as it is, so
-    WireGuard goes on trying the same address, and the /32 comes back on the
-    next handshake. The neighbour may have nothing to send and so see nothing,
+    all the same. The neighbour may have nothing to send and so see nothing,
     and it takes what comes through the hub only once it has given the direct
-    link up as well, so the app also reports a new start (below), at most every
-    two minutes, on which every other member and machine does that. So the app
-    then sends all of them everything through the hub, until each has a new
-    handshake. The log says `laptop does not answer
-    directly: through home until it does`. Nothing changes on the wire, and an
-    app or a machine on an older version understands it.
+    link up as well. So the app also reports a new start (below), at most every
+    two minutes for one neighbour, on which every other member and machine
+    gives up its link to this app; the app gives up its own to all of them.
+    The log says `laptop does not answer directly: through home until it does`.
+  - Whenever an app gives up a direct link, for whatever reason, it removes and
+    re-adds that peer in the same in-place change, so a handshake is tried at
+    once and again every five seconds. Else the next one would be the rekey, up
+    to two minutes later, and until then the other end, which may count the
+    link as direct already, would drop what comes through the hub. Nothing of
+    this changes the wire, and older versions understand it.
   - The apps also follow the device's own network: Android's connectivity
     callbacks, the Mac's path monitor and Linux's netlink address and route
     messages report the device's addresses whenever they change. A

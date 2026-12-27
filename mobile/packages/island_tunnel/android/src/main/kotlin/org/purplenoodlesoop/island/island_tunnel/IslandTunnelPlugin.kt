@@ -792,7 +792,12 @@ object Island : Tunnel {
         val before = previous.peers.associateBy { it.publicKey }
         config.peers.forEach { peer ->
             val old = before[peer.publicKey]
-            if (old != null && peer.endpoint.isPresent && old.endpoint != peer.endpoint) {
+            val moved = old != null && peer.endpoint.isPresent && old.endpoint != peer.endpoint
+            // Its direct route is given up until a new handshake, which comes at
+            // once from a peer that begins anew, and else with the next rekey, up
+            // to two minutes after the other end takes the route again.
+            val left = old != null && old.allowedIps.isNotEmpty() && peer.allowedIps.isEmpty()
+            if (moved || left) {
                 request.append("public_key=${peer.publicKey.toHex()}\nremove=true\n")
                 request.append(peerLines(peer, null))
             } else {

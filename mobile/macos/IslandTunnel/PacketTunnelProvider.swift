@@ -567,14 +567,19 @@ enum WgQuick {
         var lines: [String] = []
         let before = Dictionary(running.peers.map { ($0.publicKey, $0) }, uniquingKeysWith: { first, _ in first })
         for peer in wanted.peers {
-            let moved = peer.endpoint != nil && before[peer.publicKey] != nil && before[peer.publicKey]?.endpoint != peer.endpoint
-            if moved {
+            let old = before[peer.publicKey]
+            let moved = old != nil && peer.endpoint != nil && old?.endpoint != peer.endpoint
+            // Its direct route is given up until a new handshake, which comes at
+            // once from a peer that begins anew, and else with the next rekey, up
+            // to two minutes after the other end takes the route again.
+            let left = old?.allowedIPs.isEmpty == false && peer.allowedIPs.isEmpty
+            if moved || left {
                 lines.append("public_key=\(peer.publicKey.hexKey)")
                 lines.append("remove=true")
             }
             lines.append("public_key=\(peer.publicKey.hexKey)")
             lines.append("preshared_key=\(peer.preSharedKey?.hexKey ?? String(repeating: "0", count: 64))")
-            if let endpoint = peer.endpoint, before[peer.publicKey]?.endpoint != endpoint {
+            if let endpoint = peer.endpoint, left || old?.endpoint != endpoint {
                 if case .name = endpoint.host { return nil }
                 lines.append("endpoint=\(endpoint.stringRepresentation)")
             }

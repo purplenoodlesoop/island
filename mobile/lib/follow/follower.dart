@@ -366,7 +366,7 @@ final plan = Store<Plan?>.accum((ctx) {
           .cameUp(DateTime.now())
           .remembered(ctx.read(savedHubCandidates));
   IList<String>? reported;
-  DateTime? toldAt;
+  final told = <String, DateTime>{};
   ctx
     ..on(held).set((_) => fresh())
     ..on(deployment).set(
@@ -522,12 +522,12 @@ final plan = Store<Plan?>.accum((ctx) {
         // takes what comes from this device through home only once it has given
         // the direct link up too. Home passes a new start on at once, to all.
         final now = DateTime.now();
-        final tells =
-            toldAt == null || now.difference(toldAt!) >= Trial.restFor;
+        final before = told[key];
+        final tells = before == null || now.difference(before) >= Trial.restFor;
         yield (_) =>
             current.unanswered(key, now, start: tells ? startedAfresh() : null);
         if (tells) {
-          toldAt = now;
+          told[key] = now;
           homeDirectoryDue(ctx);
         }
       }

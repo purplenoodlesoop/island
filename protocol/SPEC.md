@@ -106,8 +106,10 @@ No traffic but the coordinator's messages ever reaches the edge.
     seconds and the hub carries the traffic meanwhile.
   - A direct link can die without either network changing. When an app has sent
     a neighbour something that asks for an answer (data, or a handshake; only a
-    keepalive asks for none) and nothing at all has come from it for 15
-    seconds, it moves that /32 to the hub at once. The peer stays as it is, so
+    keepalive asks for none) and nothing has come from it for 15 seconds, it
+    moves that /32 to the hub at once. Keepalives count as nothing while the
+    app sends again and again, since a neighbour that hears nothing sends them
+    all the same. The peer stays as it is, so
     WireGuard goes on trying the same address, and the /32 comes back on the
     next handshake. The neighbour may have nothing to send and so see nothing,
     and it takes what comes through the hub only once it has given the direct

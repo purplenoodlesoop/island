@@ -939,39 +939,54 @@ enum IslandLog {
 }
 
 // Which peers leave what is sent to them without an answer, as the phone's
-// Unanswered.kt has it, in seconds. Only a keepalive asks for no answer.
+// Unanswered.kt has it and says, in seconds.
 enum Unanswered {
     static let patience: TimeInterval = 15
-    private static let keepalive: Int64 = 32
+    private static let again = 3
+    private static let settled: TimeInterval = 10
+    private static let keepalives: Set<Int64> = [32, 64]
 
     struct Traffic: Equatable {
         var received: Int64
         var sent: Int64
     }
 
+    // What was sent since the last answer: when first, when last, in how many readings.
+    struct Asked: Equatable {
+        let first: TimeInterval
+        let last: TimeInterval
+        var times = 1
+        var keptAlive = false
+    }
+
     struct Seen: Equatable {
         var traffic: Traffic
-        var since: TimeInterval?
+        var asked: Asked?
         var told = false
+
+        fileprivate func next(at now: TimeInterval, _ traffic: Traffic) -> Seen {
+            let came = traffic.received - self.traffic.received
+            let went = traffic.sent - self.traffic.sent
+            guard went >= 0, came == 0 || keepalives.contains(came) else {
+                return Seen(traffic: traffic)
+            }
+            var asked = self.asked
+            if went != 0, !keepalives.contains(went) {
+                asked = asked.map { Asked(first: $0.first, last: now, times: $0.times + 1, keptAlive: $0.keptAlive || came != 0) } ?? Asked(first: now, last: now)
+            } else if came != 0 {
+                asked?.keptAlive = true
+            }
+            guard let asked, !asked.keptAlive || now - asked.last < settled else {
+                return Seen(traffic: traffic)
+            }
+            let late = now - asked.first >= patience && (!asked.keptAlive || asked.times >= again)
+            return Seen(traffic: traffic, asked: asked, told: told || late)
+        }
     }
 
     // The peers as they stand now, and those that have just run out of patience.
     static func read(at now: TimeInterval, _ peers: [String: Traffic], before: [String: Seen]) -> ([String: Seen], [String]) {
-        var after: [String: Seen] = [:]
-        for (key, traffic) in peers {
-            guard var seen = before[key], traffic.sent >= seen.traffic.sent, traffic.received == seen.traffic.received else {
-                after[key] = Seen(traffic: traffic)
-                continue
-            }
-            let sent = traffic.sent - seen.traffic.sent
-            seen.traffic = traffic
-            if let since = seen.since {
-                seen.told = seen.told || now - since >= patience
-            } else if sent != 0, sent != keepalive {
-                seen.since = now
-            }
-            after[key] = seen
-        }
+        let after = Dictionary(uniqueKeysWithValues: peers.map { ($0, before[$0]?.next(at: now, $1) ?? Seen(traffic: $1)) })
         return (after, after.filter { $1.told && before[$0]?.told != true }.map(\.key))
     }
 }

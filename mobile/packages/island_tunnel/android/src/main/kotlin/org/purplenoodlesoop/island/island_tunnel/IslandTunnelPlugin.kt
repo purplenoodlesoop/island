@@ -371,7 +371,6 @@ object Island : Tunnel {
     private var divertedTo = ""
     private var seen = emptyMap<String, Sampler.Seen>()
     private var answering = emptyMap<String, Unanswered.Seen>()
-    private var answering: Map<String, Unanswered.Seen> = emptyMap()
     private var agesLogged = 0L
     private const val LOOK_EVERY = 5L
     private const val AGES_EVERY = 60_000L

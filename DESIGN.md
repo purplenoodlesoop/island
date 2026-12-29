@@ -602,19 +602,19 @@ export to C and Swift, and the JNI file, stay as they are.
 `backend/Differential/Apps/build.sh` puts the library beside today's Go. Today's eleven tests
 pass against it, and on 3,000,000 random packets both decide alike.
 
-A packet of 1280 bytes, release build, M-series Mac, in ns. The device of the
+A packet of 1280 bytes, M-series Mac, in ns. The device of the
 benchmark is in every number; reading from it copies the packet. Nothing allocates.
 
 | Packet | Device alone | Today's Go | Kelp |
 |---|---|---|---|
-| to the edge | 19 | 28 | 69 |
-| to others | 19 | 28 | 66 |
-| from the edge | 2 | 6 | 31 |
+| to the edge | 19 | 28 | 75 |
+| to others | 19 | 28 | 72 |
+| from the edge | 2 | 6 | 30 |
 | from others | 2 | 5 | 26 |
 
-At 100,000 packets a second that is 2 to 4 ms of each second more than today. A
-program with nothing but the library holds 223 KiB of heap, with today's Go 202, has
-12.1 MiB from the system instead of 8.3, and is 0.9 MiB larger.
+At 100,000 packets a second that is 2 to 5 ms of each second more than today. A
+program with nothing but the library holds 223 KiB of heap, with today's Go 206, and
+is 1.7 MiB larger.
 
 ## The app (`mobile/`, Flutter: Android, macOS and Linux)
 

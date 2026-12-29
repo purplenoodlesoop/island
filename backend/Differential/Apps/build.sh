@@ -28,5 +28,7 @@ cp "$here/_go/shim.go" "$out/todaytests/shim.go"
 cp "$here/_go/compare_test.go" "$top/Island/Apps/_go/edge.go" "$out/"
 printf 'package main\n\nfunc main() {}\n' > "$out/main.go"
 cd "$top"
-"${KELP:-kelp}" build --release --library -o "$out/tunnel" Island/Apps/Tunnel.kelp
-"${KELP:-kelp}" build --release --library -o "$out/parts" Differential/Apps/Parts.kelp
+for part in tunnel parts; do
+  cp -R "$(nix build --no-link --print-out-paths "$today#apps-$part")/." "$out/$part"
+  chmod -R u+w "$out/$part"
+done

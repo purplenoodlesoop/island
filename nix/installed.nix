@@ -1,4 +1,4 @@
-# The machine tests with the programs that a host gets, on the real clock, which CI runs every night
+# The machine tests on the real clock, with the app packed as it is published, which CI runs every night
 # (.github/workflows/machines.yml): `nix build .#installed.x86_64-linux.island-vm`.
 inputs:
 let

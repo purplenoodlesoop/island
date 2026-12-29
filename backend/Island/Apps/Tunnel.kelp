@@ -1,7 +1,7 @@
 /// What runs inside WireGuard in the apps: the filter against the edge, and the answers to questions
 /// about names while home is silent. A Go library, called for every packet:
 ///
-///     kelp build --release --library -o tunnel Island/Apps/Tunnel.kelp
+///     nix build .#apps-tunnel
 
 import Island.Apps.Filter (Edge)
 import Island.Apps.Packet (Packet)

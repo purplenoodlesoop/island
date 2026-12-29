@@ -1,8 +1,7 @@
 name: Machines
 
-# The machine tests with the programs that a host gets, on the real clock, every night. The CI has the
-# everyday build and a clock that runs fast. Or one test many times over: they measure times, so one
-# run does not tell a fault from chance.
+# The machine tests on the real clock, every night. In the CI the clock runs fast. Or one test many
+# times over: they measure times, so one run does not tell a fault from chance.
 on:
   schedule:
     - cron: "17 1 * * *"

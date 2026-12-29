@@ -57,19 +57,29 @@ in
     };
     # Some modules need Linux to compile.
     testedOn = "linux";
-    installed = "release";
+    # The filter and the answers about names that run inside WireGuard in the apps, for Go to call. The second is what
+    # backend/Differential/Apps compares with the Go that the apps have.
+    libraries = {
+      apps-tunnel = {
+        module = "Island.Apps.Tunnel";
+        path = "golang.zx2c4.com/wireguard/apple/tunnel";
+      };
+      apps-parts = {
+        module = "Differential.Apps.Parts";
+        path = "golang.zx2c4.com/wireguard/apple/parts";
+      };
+    };
   };
+
+  inherit (parts.backend.programs) apps-tunnel apps-parts;
 
   island = together parts.backend.programs;
   default = parts.island;
 }
 // lib.optionalAttrs isLinux {
-  # The same programs as Kelp makes them every day, module by module.
-  island-everyday = together parts.backend.ordinary;
-
   inherit (parts.backend.programs) trial-ship-logs;
 
-  # Go builds for a Mac anywhere. The release builds and packs the program on a Mac.
+  # Go builds for a Mac anywhere. What is published is built on a Mac.
   island-cli-for-mac = forMac.legacyPackages.${system}.cross.${mac}.island.overrideAttrs (old: {
     nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ pkgs.file ];
     postFixup = ''

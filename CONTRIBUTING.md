@@ -35,14 +35,13 @@ about them. With a Linux machine as a builder, a Mac checks all with
 [DESIGN.md](DESIGN.md#how-the-backend-is-written), and what Kelp made hard goes
 to [backend/FINDINGS.md](backend/FINDINGS.md).
 
-A machine test is `nix build .#checks.x86_64-linux.island-vm`. The checks have the
-everyday build of the programs, and a clock that runs five times as fast where a test
-waits for WireGuard (`nix/fast-clock.nix`). Every night the workflow `Machines` runs them
-with the installed programs on the real clock
+A machine test is `nix build .#checks.x86_64-linux.island-vm`. In the checks the
+clock runs five times as fast where a test waits for WireGuard (`nix/fast-clock.nix`).
+Every night the workflow `Machines` runs them on the real clock
 (`.#installed.x86_64-linux.island-vm`); by hand also many times over.
 
 A run of the CI takes about three minutes. A new check that takes longer gets a job of
-its own (`job`, or `jobs` in `nix/backend.nix`), and `nix run .#generate` writes the workflow.
+its own (`job`), and `nix run .#generate` writes the workflow.
 
 By contributing you agree that your work is released under the
 [MIT License](LICENSE).

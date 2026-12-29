@@ -1,5 +1,5 @@
-# The machine tests. These have the everyday build of the programs, and those that wait for WireGuard
-# have a clock that runs fast. `installed.nix` has them with the programs that a host gets.
+# The machine tests, where those that wait for WireGuard have a clock that runs fast. `installed.nix` has them
+# on the real clock.
 {
   machine,
   parts,
@@ -14,7 +14,7 @@ lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux (
     runTest = machine;
     clock = 5;
     packages = parts;
-    programs = parts.island-everyday;
+    programs = parts.island;
     module = inputs.self.nixosModules.default;
     level = 0;
   }

@@ -1300,6 +1300,7 @@ backend/          Kelp: the coordinator, the hub's agent and the command line
   Linux/          the modules that need Linux to compile
 mobile/           Flutter: the app, Android, macOS and Linux
 nix/              one file per concern
+website/          the site and its documentation: Preact, prerendered to static files
 protocol/         the specification, the wire format and the test vectors
 nixos/module.nix  the coordinator, the agent and the tunnel helper as NixOS modules
 ```

@@ -63,6 +63,7 @@
         ./nix/macos.nix
         ./nix/release.nix
         ./nix/linux-app.nix
+        ./nix/website.nix
       ];
 
       topLevel = {

@@ -328,6 +328,7 @@ nix run .#fmt          # format
 nix run .#codegen      # regenerate protobuf code
 nix build -L .#check   # the errors of all of backend/; on Linux
 nix build -L .#test.Island.ChainTest   # the tests of one module
+nix run .#website-dev  # the site, as you write it
 nix run .#deps         # after an import in backend/ that needs a Go module
 (cd mobile && flutter test)
 ```
@@ -368,6 +369,7 @@ CI fetches the patched-Go `libwg-go` behind the APK from the island-vpn cache, w
 | --- | --- |
 | `backend/` | Kelp: the coordinator, the hub agent and the `island` CLI |
 | `mobile/` | Flutter: the app for Android, macOS and Linux |
+| `website/` | The site and its documentation, a package of static files |
 | `nix/` | Builds, checks and tasks, one file per concern |
 | `nixos/module.nix` | The NixOS modules: coordinator, agent and the app's tunnel helper |
 

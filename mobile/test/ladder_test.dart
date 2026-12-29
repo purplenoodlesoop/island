@@ -484,7 +484,6 @@ void main() {
         ..read(follow.ladderClock);
       follow.activeSet(scope, true);
       await tester.pump();
-      expect(scope.read(linkSampler), isTrue);
       expect(trial().index, 0);
       await after(tester, Trial.tryFor);
       expect(trial().chosen, "192.168.1.20:41000");
@@ -541,9 +540,6 @@ void main() {
 }
 
 final class _Pushing implements TunnelPlatform, TunnelSystem, TunnelEvents {
-  @override
-  Future<bool> pushes() async => true;
-
   // A watch that stays open: one that ended would send the app back to
   // reading the tunnel.
   @override

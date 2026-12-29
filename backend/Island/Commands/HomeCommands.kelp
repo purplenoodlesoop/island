@@ -8,6 +8,8 @@ type Request =
   | Run(Argument<String>)
   /// Runs the log drain.
   | Drain(Argument<String>)
+  /// Makes the log drain's keys.
+  | DrainKeys(Argument<String>)
   | Install(Installing)
 
 type _Configured(Argument<String> configuration)
@@ -31,6 +33,11 @@ Command<Request> commandLine = Flags.group(
       "drain",
       "Take members' sealed logs and hand them to the log store.",
       (_Configured(configuration)) -> Drain(configuration)
+    ),
+    Flags.command(
+      "drain-keys",
+      "Make the drain's keys unless they are there, before the agent starts, which reads them once.",
+      (_Configured(configuration)) -> DrainKeys(configuration)
     ),
     Flags.command(
       "install",

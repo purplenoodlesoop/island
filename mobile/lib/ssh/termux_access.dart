@@ -29,10 +29,12 @@ final class TermuxAccess {
   static DateTime _until(CertifyResponse answer) =>
       DateTime.fromMillisecondsSinceEpoch(answer.validBefore.toInt() * 1000);
 
-  Future<({TermuxMissing? missing, String? line})> keep(DateTime now) async {
+  Future<({TermuxMissing? missing, String? line, DateTime? renewAt})> keep(
+    DateTime now,
+  ) async {
     switch (TermuxOutcome.of(await run(TermuxScript.keyed()))) {
       case TermuxAbsent(:final what):
-        return (missing: what, line: null);
+        return (missing: what, line: null, renewAt: null);
       case TermuxFailed(:final reason):
         throw StateError("Termux could not make the SSH key: $reason");
       case TermuxRan(:final stdout):
@@ -43,6 +45,18 @@ final class TermuxAccess {
         final listed = await revoked();
         final hosts = listed.hosts.where(layout.safeHost).toList();
         final answer = key.due(now) ? await certify(key.publicKey) : null;
+        final renewed = answer == null
+            ? null
+            : TermuxScript.renewAfterOf(
+                answer.validAfter.toInt(),
+                answer.validBefore.toInt(),
+              );
+        final renewAt = switch (renewed ?? key.renewAfter) {
+          final int seconds => DateTime.fromMillisecondsSinceEpoch(
+            seconds * 1000,
+          ),
+          null => null,
+        };
         final installed = TermuxOutcome.of(
           await run(
             TermuxScript.install(
@@ -50,25 +64,25 @@ final class TermuxAccess {
               knownHosts: layout.knownHostsLine(hosts, listed.authority),
               config: layout.clientConfig(hosts),
               certificate: answer?.certificate,
-              renewAfter: answer == null
-                  ? null
-                  : TermuxScript.renewAfterOf(
-                      answer.validAfter.toInt(),
-                      answer.validBefore.toInt(),
-                    ),
+              renewAfter: renewed,
             ),
           ),
         );
         return switch (installed) {
-          TermuxAbsent(:final what) => (missing: what, line: null),
+          TermuxAbsent(:final what) => (
+            missing: what,
+            line: null,
+            renewAt: null,
+          ),
           TermuxFailed(:final reason) => throw StateError(
             "Termux could not keep the SSH files: $reason",
           ),
           TermuxRan() when answer != null => (
             missing: null,
             line: "SSH certificate in Termux renewed until ${_until(answer)}",
+            renewAt: renewAt,
           ),
-          TermuxRan() => (missing: null, line: null),
+          TermuxRan() => (missing: null, line: null, renewAt: renewAt),
         };
     }
   }

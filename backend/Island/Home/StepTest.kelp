@@ -1,6 +1,7 @@
 /// The rules of home, told as stories.
 
 import Island.Approval (SignedRoster)
+import Island.Calls (Delivery, Ticket)
 import Island.Home.Directories
 import Island.Home.Beside (Turn)
 import Island.Home.Home (Home)
@@ -19,9 +20,11 @@ import Island.V1.Island as Wire (CertificateKind)
 import Lib.Ip
 import Lib.Key (Key)
 import Lib.MlKem
+import Lib.Protobuf
 import Lib.Rpc (Status)
 import Lib.WireGuard (PeerChange, PeerSetting)
 import Lib.X25519
+import Std.String
 
 aRosterMakesMembersAndTheNextOneRemovesThem[Test, Go, Async]() {
   (before, after) = TestHome.with([ada, bob], () -> {
@@ -216,6 +219,37 @@ aRemovedMembersCertificateIsRevoked[Test, Go, Async]() {
     before ++ ask(4).filter((one) -> one != "publish")
   })
   Test.assertEqual(["revoke []", "revoke [1]"], asked)
+}
+
+whoeverListensHearsAtOnceThatAMembersCertificateIsRevoked[Test, Go, Async]() {
+  (lists, isOver) = TestHome.with([ada, bob], () -> {
+    _ = TestHome.calls(1, ada.address, 1, Wire.hubCertify.path, certificateFor)
+    listens = (Person person, Int ticket) ->
+      TestHome.calls(2, person.address, ticket, Wire.hubWatchRevoked.path, Wire.WatchRevokedRequest)
+    told = (Outcome outcome) -> {
+      (_, turns) = TestHome.done(outcome, TestHome.others)
+      turns.flatMap((turn) -> TestHome.happens(2, turn).told.filterMap(revokedFor9))
+    }
+    first = told(listens(bob, 9))
+    _ = listens(ada, 8)
+    _ = TestHome.takes(2, 9)
+    without = TestHome.nextRoster(TestKeys.found(State.get().approved).signed, [bob])
+    delivered = TestHome.delivering(without)
+    left = TestHome.calls(3, TestHome.stranger, 3, Wire.hubDeliver.path, delivered)
+    (first ++ told(left), left.told.any((one) -> one == (Ticket(8), Over)))
+  })
+  Test.assertEqual(["[]", "[1]"], lists)
+  Test.assert(isOver)
+}
+
+Option<String> revokedFor9((Ticket, Delivery) one) {
+  match one {
+    (Ticket(9), More(bytes)) -> match try(() -> Protobuf.decode(bytes)) {
+      Ok(Wire.WatchRevokedResponse(revoked = Some(list))) -> String.fromBytes(list.krl),
+      else -> None
+    },
+    else -> None
+  }
 }
 
 aLimitedMemberIsToldOfItsServicesAndOfNobody[Test, Go, Async]() {

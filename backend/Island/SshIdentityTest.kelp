@@ -55,8 +55,8 @@ aCertificateIsRenewedAtHalfItsLife[Test]() {
     validUntil,
     authority = sshKey
   )
-  due = [day(0), day(3), day(4), day(8)].filter((now) -> SshIdentity.isDue(held, now))
-  Test.assertEqual([day(4), day(8)], due)
+  half = validFrom.elapsed(SshIdentity.dueAt(held)).toMilliseconds()
+  Test.assertEqual(validFrom.elapsed(validUntil).toMilliseconds(), half * 2)
 }
 
 NamedMachine machine(Int number, String name) {

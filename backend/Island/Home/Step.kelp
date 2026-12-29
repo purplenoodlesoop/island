@@ -2,8 +2,8 @@
 /// next, what the callers are told, and what work begins beside.
 
 import Island.Calls (Call, Callers, Origin, Told)
-import Island.Directory (LogDrain)
 import Island.Home.Beside (Deciding, Jobs, Secrets, Turn, Work)
+import Island.Home.Certificates
 import Island.Home.Dialling
 import Island.Home.Directories
 import Island.Home.Home (Home)
@@ -37,14 +37,13 @@ Turn start = Turn((now) -> {
   TheEdge.follow(now)
 })
 
-/// The turn that a look at home's WireGuard gives, once a second, with the keys that the log drain
-/// has by now. This is also how time passes here:
+/// The turn that a look at home's WireGuard gives, once a second. This is also how time passes here:
 /// everything that waits for a moment is looked at then.
-Turn looked(Device device, Option<LogDrain> drain) {
+Turn looked(Device device) {
   Turn((now) -> {
     readings = device.peers.map(Links.readingOf)
     (transitions, links) = State.get().links.read(now, readings)
-    State.update((home) -> Home(...home, links, port = device.listenPort, drain))
+    State.update((home) -> Home(...home, links, port = device.listenPort))
     Pairing.settle(now)
     Dialling.goOn(now)
     TheEdge.look(transitions, now)
@@ -63,11 +62,20 @@ _follow[Deciding, Callers](Event<Turn, HomeMethod> event, Instant now) {
       ))
     },
     Called(...) -> unreachable("home serves no socket of its own"),
-    Taken(ticket) -> State.update((home) -> Home(...home, watchers = home.watchers.taken(ticket))),
-    Left(ticket) -> State.update((home) -> Home(...home, watchers = home.watchers.left(ticket))),
+    Taken(ticket) -> State.update((home) -> Home(
+      ...home,
+      watchers = home.watchers.taken(ticket),
+      revocationWatchers = home.revocationWatchers.taken(ticket)
+    )),
+    Left(ticket) -> State.update((home) -> Home(
+      ...home,
+      watchers = home.watchers.left(ticket),
+      revocationWatchers = home.revocationWatchers.left(ticket)
+    )),
     Happened(Turn(take)) -> take(now)
   }
   PublicAddress.look(now)
   TheEdge.publish(now)
   Directories.show(now)
+  Certificates.show(now)
 }

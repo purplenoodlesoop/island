@@ -118,9 +118,6 @@ final class _Tunnel implements TunnelPlatform, TunnelSystem, TunnelEvents {
   Future<Map<String, int>> handshakes() async => const {};
 
   @override
-  Future<bool> pushes() async => true;
-
-  @override
   Stream<TunnelEvent> events() =>
       Stream.fromFuture(Completer<TunnelEvent>().future);
 

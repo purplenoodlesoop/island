@@ -99,11 +99,8 @@ aMemberFollowsAFileOrPinsByHand[Test]() {
 
 aMachineKeepsItsCertificatesHere[Test]() {
   match asked(["ssh", "run", "--hub", "10.20.0.1", "--user", "alice", "--user", "root"]) {
-    Ok(KeepSsh(Keeping(home, state, hostKey, users, every))) -> {
-      Test.assertEqual(
-        ("10.20.0.1:740", "/var/lib/island-ssh", None, Time.seconds(10)),
-        ("${home}", state, hostKey, every)
-      )
+    Ok(KeepSsh(Keeping(home, state, hostKey, users))) -> {
+      Test.assertEqual(("10.20.0.1:740", "/var/lib/island-ssh", None), ("${home}", state, hostKey))
       Test.assertEqual(["alice", "root"], users.map(Textual.toText))
     },
     else -> Test.assert(False)

@@ -7,7 +7,6 @@ import Lib.Rpc (RpcError, Status)
 import Lib.WireGuard (Change, Device, PeerChange, WireGuard)
 import Lib.X25519 (PrivateKey)
 import Std.Log (Log)
-import Std.Time (Clock)
 
 /// What the interface is called where nobody says otherwise.
 InterfaceName usual = match InterfaceName.parse("island") {
@@ -29,10 +28,13 @@ Option<Device> read[WireGuard, Log](InterfaceName interface) {
   }
 }
 
-/// The interface once it is there with its private key. The host may still be making it when a
-/// program starts, and nothing announces a key.
-KeyedDevice whenKeyed[Clock, WireGuard, Log](InterfaceName interface) {
-  _whenKeyed(interface, False)
+/// The interface with its private key, or why it cannot be used yet.
+Result<String, KeyedDevice> keyed[WireGuard](InterfaceName interface) {
+  match WireGuard.read(interface) {
+    Ok(Device(privateKey = Some(privateKey), ...) as device) -> Ok(KeyedDevice(privateKey, device)),
+    Ok(_) -> Err("it has no key"),
+    Err(error) -> Err(error.errorMessage())
+  }
 }
 
 /// Makes the changes. `False` when the kernel refused, which the next look puts right.
@@ -59,19 +61,3 @@ Array<Told> honest(Array<Told> told, Bool isInLine) {
 }
 
 RpcError _notInLine = RpcError(status = Internal, message = "WireGuard did not take the change")
-
-KeyedDevice _whenKeyed[WireGuard, Clock, Log](InterfaceName interface, Bool isTold) {
-  read = WireGuard.read(interface)
-  match read {
-    Ok(Device(privateKey = Some(privateKey), ...) as device) -> KeyedDevice(privateKey, device),
-    else -> {
-      reason = match read {
-        Err(error) -> error.errorMessage(),
-        Ok(_) -> "it has no key"
-      }
-      if !isTold { Log.warning("waiting for ${interface}: ${reason}", []) }
-      Clock.sleep(Time.seconds(1))
-      _whenKeyed(interface, True)
-    }
-  }
-}

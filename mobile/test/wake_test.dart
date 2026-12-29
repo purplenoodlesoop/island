@@ -164,10 +164,12 @@ void main() {
       final scope = Scope();
       addTearDown(scope.dispose);
       scope.read(system);
-      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
       expect(scope.read(system), TunnelState.disconnected);
-      os._shown = TunnelState.connected;
-      await tester.pump(const Duration(seconds: 5));
+      os
+        .._shown = TunnelState.connected
+        ..push(const TunnelStateChanged(TunnelState.connected));
+      await tester.pump();
       expect(os._downs, 1);
       expect(scope.read(system), TunnelState.disconnected);
     });
@@ -178,20 +180,18 @@ void main() {
       final scope = Scope();
       addTearDown(scope.dispose);
       scope.read(system);
-      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
       expect(scope.read(system), TunnelState.disconnected);
-      os._shown = TunnelState.connected;
-      await tester.pump(const Duration(seconds: 5));
+      os
+        .._shown = TunnelState.connected
+        ..push(const TunnelStateChanged(TunnelState.connected));
+      await tester.pump();
       expect(scope.read(system), TunnelState.connected);
       expect(os._downs, 0);
     });
 
-    testWidgets("a tunnel that pushes is never read on a timer", (
-      tester,
-    ) async {
-      os
-        .._pushing = true
-        .._choice = true;
+    testWidgets("the tunnel is never read on a timer", (tester) async {
+      os._choice = true;
       final scope = Scope();
       addTearDown(scope.dispose);
       scope.read(system);
@@ -206,49 +206,34 @@ void main() {
       expect(scope.read(system), TunnelState.connected);
     });
 
-    testWidgets("a watch that ends goes back to reading every five seconds, "
-        "and watches again once pushes answers true", (tester) async {
-      os
-        .._pushing = true
-        .._choice = true;
+    testWidgets("a watch that ends is opened again, and what changed meanwhile "
+        "is read then, once", (tester) async {
+      os._choice = true;
       final scope = Scope();
       addTearDown(scope.dispose);
       scope.read(system);
       await tester.pump();
-      expect(scope.read(linkSampler), isTrue);
-      final watched = os._reads;
-      await tester.pump(const Duration(minutes: 5));
-      expect(os._reads, watched);
+      expect(scope.read(system), TunnelState.disconnected);
 
       os
-        .._pushing = false
-        ..end();
-      await tester.pump();
-      expect(scope.read(linkSampler), isFalse);
-      final ended = os._reads;
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pump(const Duration(seconds: 5));
-      expect(os._reads, greaterThan(ended));
-      expect(os._asked, greaterThan(1));
-
-      os._pushing = true;
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pump();
-      expect(scope.read(linkSampler), isTrue);
-      final again = os._reads;
-      await tester.pump(const Duration(minutes: 5));
-      expect(os._reads, again);
-      os
-        .._shown = TunnelState.connected
-        ..push(const TunnelStateChanged(TunnelState.connected));
+        ..end()
+        .._shown = TunnelState.connected;
+      await tester.pump(const Duration(seconds: 10));
       await tester.pump();
       expect(scope.read(system), TunnelState.connected);
+      final reads = os._reads;
+      await tester.pump(const Duration(minutes: 5));
+      expect(os._reads, reads);
+
+      os
+        .._shown = TunnelState.disconnected
+        ..push(const TunnelStateChanged(TunnelState.disconnected));
+      await tester.pump();
+      expect(scope.read(system), TunnelState.disconnected);
     });
 
     testWidgets("a link pushed as 0 is no longer alive", (tester) async {
-      os
-        .._pushing = true
-        .._choice = true;
+      os._choice = true;
       final scope = Scope();
       addTearDown(scope.dispose);
       scope
@@ -278,11 +263,9 @@ void main() {
 final class _System implements TunnelPlatform, TunnelSystem, TunnelEvents {
   var _shown = TunnelState.disconnected;
   var _choice = false;
-  var _pushing = false;
   var _downs = 0;
   var _reads = 0;
   var _pushes = StreamController<TunnelEvent>.broadcast();
-  var _asked = 0;
 
   void push(TunnelEvent event) => _pushes.add(event);
 
@@ -304,12 +287,6 @@ final class _System implements TunnelPlatform, TunnelSystem, TunnelEvents {
   Future<void> down() async {
     _downs++;
     _shown = TunnelState.disconnected;
-  }
-
-  @override
-  Future<bool> pushes() async {
-    _asked++;
-    return _pushing;
   }
 
   @override

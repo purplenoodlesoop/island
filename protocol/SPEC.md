@@ -288,7 +288,7 @@ answers. What it carries when the hub is gone is under "Standby", below.
   its island address: members agree a pair key with it there.
 
 `Hub` also certifies SSH keys (`Certify`) and serves the revocation list
-(`Revoked`), below.
+(`Revoked`, and `WatchRevoked` as a stream), below.
 
 Every call to `Island` carries `island-call: <unix time>.<tag>`, an
 HMAC-SHA256 over `island/v1 call`, the method's path and the time, under a key
@@ -748,9 +748,13 @@ nothing.
   host certificates name, machine by machine: its name, `<name>.<domain>`,
   then its island address. Removing a device from the roster therefore
   cuts its SSH everywhere at once: the hub no longer identifies it, so it
-  gets no new certificate, and every machine reads the new
-  KRL within ten seconds and sshd refuses its certificates from the next
-  login (`RevokedKeys`).
+  gets no new certificate, and every machine is told the new
+  KRL at once and its sshd refuses the device's certificates from the next
+  login (`RevokedKeys`). A machine holds `Hub.WatchRevoked` for that: the
+  hub answers it with the list of now, with each later one as soon as it
+  counts, and with the same one every 20 s, so that a stream which is silent
+  for longer is known to be lost. It ends when the caller is certified no
+  more. `Hub.Revoked` gives the same list once.
 
 ### Against SSH
 

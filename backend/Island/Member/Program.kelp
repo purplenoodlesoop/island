@@ -79,9 +79,12 @@ type Working = [Go, Async, WireGuard, Secrets, Clock, Log, Fail<Trouble>]
 
 type Sources = Array<Source<[Fail<Trouble>]>>
 
+/// Gives the interface once it is there with its private key.
+type WhenKeyed = KeyedDevice fn[Working](InterfaceName)
+
 /// Follows home as a member until the program is told to stop.
-follow[Working](Following options, Sources sources) {
-  own = Interface.whenKeyed(options.interface)
+follow[Working](Following options, WhenKeyed whenKeyed, Sources sources) {
+  own = whenKeyed(options.interface)
   (settings, edge, access) = match options.pins {
     Described(path) -> _described(own, Deployment.load(path), options.edgeBase),
     Given(pins) -> _pinned(own, pins, options.edgeBase)
@@ -97,7 +100,7 @@ follow[Working](Following options, Sources sources) {
     (Described(path), Some(network)) -> {
       Trouble.withFiles(() -> File.writePrivate(path, network))
       Log.info("the roster names another network descriptor: following it", [])
-      options.follow(sources)
+      options.follow(whenKeyed, sources)
     },
     else -> ()
   }
@@ -105,12 +108,12 @@ follow[Working](Following options, Sources sources) {
 
 /// Takes part as a machine until the program is told to stop. The file of the descriptor stays as
 /// the host wrote it.
-machine[Working](Serving options, Sources sources) {
-  options._machine(Deployment.load(options.network), sources)
+machine[Working](Serving options, WhenKeyed whenKeyed, Sources sources) {
+  options._machine(whenKeyed, Deployment.load(options.network), sources)
 }
 
-_machine[Working](Serving options, Network network, Sources sources) {
-  own = Interface.whenKeyed(options.interface)
+_machine[Working](Serving options, WhenKeyed whenKeyed, Network network, Sources sources) {
+  own = whenKeyed(options.interface)
   settings =
     _settings(own, network.hub, network.edge.publicKey, network.subnet, Chain.trustOf(network))
   address = match network.machines.find((one) -> one.publicKey == settings.publicKey) {
@@ -136,7 +139,8 @@ _machine[Working](Serving options, Network network, Sources sources) {
   next = _run(start, access, [(Plain(Endpoint(ip = address, port)), Step.machine)], sources)
   next.forEach((bytes) -> {
     Log.info("the roster names another network descriptor: taking part with it", [])
-    options._machine(Trouble.saying(Network.errorMessage, () -> Network.decode(bytes)), sources)
+    descriptor = Trouble.saying(Network.errorMessage, () -> Network.decode(bytes))
+    options._machine(whenKeyed, descriptor, sources)
   })
 }
 

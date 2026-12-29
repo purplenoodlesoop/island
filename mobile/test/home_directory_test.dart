@@ -7,44 +7,30 @@ import "package:island/island/edge.dart";
 import "package:island/island/model/deployment.dart";
 
 final class _Hub extends Service {
-  _Hub({required bool streams}) {
+  _Hub() {
     $addMethod(
-      ServiceMethod<HubDirectoryRequest, HubDirectoryResponse>(
-        "Directory",
-        (call, request) => Future.value(
-          HubDirectoryResponse(directory: SignedDirectory(directory: [1])),
-        ),
+      ServiceMethod<WatchDirectoryRequest, WatchDirectoryResponse>(
+        "WatchDirectory",
+        (call, request) => Stream.fromIterable([
+          for (final version in [2, 3])
+            WatchDirectoryResponse(
+              directory: SignedDirectory(directory: [version]),
+            ),
+        ]),
         false,
-        false,
-        HubDirectoryRequest.fromBuffer,
+        true,
+        WatchDirectoryRequest.fromBuffer,
         (response) => response.writeToBuffer(),
       ),
     );
-    if (streams) {
-      $addMethod(
-        ServiceMethod<WatchDirectoryRequest, WatchDirectoryResponse>(
-          "WatchDirectory",
-          (call, request) => Stream.fromIterable([
-            for (final version in [2, 3])
-              WatchDirectoryResponse(
-                directory: SignedDirectory(directory: [version]),
-              ),
-          ]),
-          false,
-          true,
-          WatchDirectoryRequest.fromBuffer,
-          (response) => response.writeToBuffer(),
-        ),
-      );
-    }
   }
 
   @override
   String get $name => "island.v1.Hub";
 }
 
-Future<Deployment> _serving(bool streams) async {
-  final server = Server.create(services: [_Hub(streams: streams)]);
+Future<Deployment> _serving() async {
+  final server = Server.create(services: [_Hub()]);
   await server.serve(address: InternetAddress.loopbackIPv4, port: 0);
   addTearDown(server.shutdown);
   return Deployment(
@@ -68,7 +54,7 @@ Future<Deployment> _serving(bool streams) async {
 
 void main() {
   test("home's directory stream delivers each directory it pushes", () async {
-    final at = await _serving(true);
+    final at = await _serving();
     expect(
       await Edge.watchDirectory(
         at,
@@ -78,16 +64,4 @@ void main() {
       [2, 3],
     );
   });
-
-  test(
-    "an old hub without the stream is still asked for its directory",
-    () async {
-      final at = await _serving(false);
-      await expectLater(
-        Edge.watchDirectory(at, const [], "").toList(),
-        throwsA(isA<HubStreamless>()),
-      );
-      expect((await Edge.hubDirectory(at, const [], "")).directory, [1]);
-    },
-  );
 }

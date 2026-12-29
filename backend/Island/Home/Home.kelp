@@ -44,13 +44,13 @@ type Home(
   UInt16 port,
   /// Home's addresses on its own networks.
   Array<Ip> addresses,
-  /// Home's address on the internet, and when to ask for it again.
+  /// Home's address on the internet, and when to ask for it, `None` while nothing gives a reason to.
   Option<Endpoint> publicAddress,
-  Instant askAt,
+  Option<Instant> askAt,
   Map<PublicKey, Report> reports,
   /// The members that home is looking for on its own network.
   Map<PublicKey, Round> rounds,
-  /// The keys that the log drain made, `None` until it has.
+  /// Where devices send their logs, with the keys that the log drain made, `None` without one.
   Option<LogDrain> drain,
   /// The keys of home's own link to the edge.
   EdgeKeys edgeKeys,
@@ -65,6 +65,7 @@ type Home(
   /// The SSH certificates that home issued, and the last list of those that count no more.
   Ledger ledger,
   Option<(Revocation, Wire.RevokedResponse)> revoked,
+  Streams<Watcher, Wire.RevokedResponse> revocationWatchers,
   /// The work that is under way beside the owner.
   Set<Duty> busy
 )
@@ -120,7 +121,8 @@ type Trial(
 /// What a device last said of itself.
 type Report(Array<Endpoint> candidates, Option<Start> start, Instant at)
 
-/// A stream of the directory. A device may have several, a command beside the member itself.
+/// A stream that home keeps open for a device. A device may have several, a command beside the member
+/// itself.
 type Watcher(PublicKey reader, Ticket ticket)
 
 /// What a list of revoked certificates says: their serials, and the hosts of the island.
@@ -137,6 +139,14 @@ type Duty =
   | Answering(UInt64)
   | Certifying(Ticket)
   | ListingRevoked(Ticket)
+  /// Making the list that the streams are to show.
+  | KeepingRevoked
+
+/// How long a stream of home's is without a word at most.
+Duration heartbeat = Time.seconds(20)
+
+/// The most streams of a kind that one device has. One more ends the oldest.
+Int mostStreams = 4
 
 /// Home where nobody is a member yet, and nothing is known of the world. It is about to open the
 /// stream from the edge.
@@ -153,7 +163,7 @@ Home empty(Settings settings, EdgeKeys edgeKeys, Instant now) {
     port = 0,
     addresses = [],
     publicAddress = None,
-    askAt = now,
+    askAt = Some(now),
     reports = Empty.empty(),
     rounds = Empty.empty(),
     drain = None,
@@ -162,9 +172,10 @@ Home empty(Settings settings, EdgeKeys edgeKeys, Instant now) {
     sighted = None,
     published = None,
     publishAt = now,
-    watchers = Streams.every(Time.seconds(20)),
+    watchers = Streams.every(heartbeat),
     ledger = Empty.empty(),
     revoked = None,
+    revocationWatchers = Streams.every(heartbeat),
     busy = Empty.empty()
   )
 }

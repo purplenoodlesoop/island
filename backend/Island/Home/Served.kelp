@@ -25,9 +25,10 @@ Array<HomeMethod> hub = [
   Methods.unary(Wire.hubPair, [AsDevice], _pair),
   Methods.unary(Wire.hubDirectory, [AsDevice], Directories.directory),
   Methods.stream(Wire.hubWatchDirectory, [AsDevice], Directories.watch),
-  // Home and the edge are certified too, so these two look at the caller themselves.
+  // Home and the edge are certified too, so these look at the caller themselves.
   Methods.later(Wire.hubCertify, _everybody, Certificates.certify),
-  Methods.later(Wire.hubRevoked, _everybody, (call, _) -> Certificates.revoked(call))
+  Methods.later(Wire.hubRevoked, _everybody, (call, _) -> Certificates.revoked(call)),
+  Methods.stream(Wire.hubWatchRevoked, _everybody, (call, _) -> Certificates.watch(call))
 ]
 
 Array<Standing> _everybody = [AsDevice, AsAnother]

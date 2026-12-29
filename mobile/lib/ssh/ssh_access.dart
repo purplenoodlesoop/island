@@ -10,7 +10,11 @@ final class SshAccess {
   final SshLayout layout;
   final String keygen;
 
-  Future<List<String>> keep(Deployment at, DateTime now) async {
+  /// What was done, and when the certificate is to be renewed.
+  Future<({List<String> lines, DateTime? renewAt})> keep(
+    Deployment at,
+    DateTime now,
+  ) async {
     await Directory(layout.directory).create(recursive: true);
     final made = await _keyed();
     final listed = await Edge.revoked(at);
@@ -22,7 +26,7 @@ final class SshAccess {
     );
     final renewed = made || await _due(now) ? await _renew(at) : null;
     await _write(layout.config, layout.clientConfig(hosts).codeUnits);
-    return [?renewed, ?await _include()];
+    return (lines: [?renewed, ?await _include()], renewAt: await _renewAt());
   }
 
   Future<bool> _keyed() async {
@@ -47,12 +51,10 @@ final class SshAccess {
   }
 
   Future<bool> _due(DateTime now) async {
-    final after = File(layout.renewAfter);
-    if (!File(layout.certificate).existsSync() || !after.existsSync()) {
-      return true;
-    }
-    final at = int.tryParse((await after.readAsString()).trim());
-    if (at == null || now.millisecondsSinceEpoch ~/ 1000 >= at) {
+    final at = await _renewAt();
+    if (!File(layout.certificate).existsSync() ||
+        at == null ||
+        !now.isBefore(at)) {
       return true;
     }
     final checked = await Process.run(keygen, [
@@ -62,6 +64,17 @@ final class SshAccess {
       layout.certificate,
     ]);
     return checked.exitCode != 0;
+  }
+
+  Future<DateTime?> _renewAt() async {
+    final after = File(layout.renewAfter);
+    if (!after.existsSync()) {
+      return null;
+    }
+    final seconds = int.tryParse((await after.readAsString()).trim());
+    return seconds == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
   }
 
   Future<String> _renew(Deployment at) async {

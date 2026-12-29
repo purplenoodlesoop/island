@@ -35,8 +35,8 @@ on time.
    anything. In the apps a key with home that no handshake followed pauses
    the schedule for home until one does: a key nothing can use rotates
    nothing. A machine's SSH certificates are short-lived for the same
-   reason, so the machine renews them, and reads the revocation list, on its
-   own schedule.
+   reason, so the machine renews each at half its life. The revocation list is
+   no clock: home tells it (`Hub.WatchRevoked`).
 3. **Stream liveness.** A long stream speaks every 20 s whether or not it has
    news (the grpc skill): a quiet stream is the only sign a peer is gone.
 4. **Directory freshness.** A signed directory is believed for five minutes;

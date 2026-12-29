@@ -1,4 +1,5 @@
 import "dart:async";
+import "dart:math";
 
 import "package:caffeine/caffeine.dart";
 import "package:island/follow/follower.dart";
@@ -8,9 +9,12 @@ final deviceWoke = Event<void>();
 final logWritten = Event<void>();
 final systemRead = Event<({TunnelState? state})>();
 final sampleAsked = Event<void>();
-final pushesRead = Event<bool>();
+final _watchDue = Event<void>();
 
-final linkSampler = Store<bool>.accum((ctx) {
+/// The tunnel, which says itself what changes: its state, its links, a wake and
+/// its log. It is read once when somebody begins to follow it and each time
+/// that the watch is opened, for what changed while nobody listened.
+final linkSampler = Store<void>.accum((ctx) {
   var heard = <String, int>{};
   var first = true;
   var stateRead = false;
@@ -61,26 +65,37 @@ final linkSampler = Store<bool>.accum((ctx) {
     }
   }
 
-  // Clock 1 of docs/reactive.md, reading WireGuard: until this platform's
-  // tunnel pushes its own state and transitions on island/events, this is the
-  // one place the app reads it, passing on only what changed. It stops the
-  // moment the platform answers that it pushes, and runs again only when a
-  // watch ends (the Linux helper restarted), until pushes answers true again.
-  Timer? sampling;
-  void reading() => sampling ??= Timer.periodic(
-    const Duration(seconds: 5),
-    (_) => sampleAsked(ctx),
-  );
-  reading();
-  var rewatch = false;
   StreamSubscription<TunnelEvent>? events;
+  Timer? again;
+  var failures = 0;
+  void watch() {
+    var isHeard = false;
+    events = tunnel(ctx).events().listen(
+      (event) {
+        isHeard = true;
+        pushed(event);
+      },
+      onDone: () {
+        // The Linux helper restarted, or is not there yet: the watch is opened
+        // again after a wait that grows for as long as nothing is heard.
+        failures = isHeard ? 0 : failures + 1;
+        final wait = Duration(seconds: min(5 << min(failures, 4), 60));
+        again = Timer(wait, () => _watchDue(ctx));
+      },
+    );
+  }
+
   ctx
     ..on(ctx.dispose).parallel((_) async* {
-      sampling?.cancel();
+      again?.cancel();
       await events?.cancel();
     })
     ..on(active).run((_) {
       first = true;
+      sampleAsked(ctx);
+    })
+    ..on(_watchDue).run((_) {
+      watch();
       sampleAsked(ctx);
     })
     ..on(sampleAsked).drop((_) async* {
@@ -93,31 +108,6 @@ final linkSampler = Store<bool>.accum((ctx) {
           note(ctx, "follow", "reading the tunnel: $failed");
         }
       }
-      if (rewatch && await tunnel(ctx).pushes()) {
-        rewatch = false;
-        pushesRead(ctx, true);
-      }
-    })
-    ..on(pushesRead).parallel((pushes) async* {
-      if (pushes) {
-        sampling?.cancel();
-        sampling = null;
-        await events?.cancel();
-        events = tunnel(ctx).events().listen(
-          pushed,
-          onDone: () {
-            events = null;
-            rewatch = true;
-            reading();
-            // The first read comes with the sampler's next tick, never at
-            // once, so a watch that ends as it opens is retried every five
-            // seconds rather than in a loop.
-            pushesRead(ctx, false);
-          },
-        );
-      }
-      yield (_) => pushes;
     });
-  unawaited(tunnel(ctx).pushes().then((pushes) => pushesRead(ctx, pushes)));
-  return false;
+  watch();
 });

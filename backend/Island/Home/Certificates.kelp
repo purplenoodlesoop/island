@@ -3,16 +3,18 @@
 
 import Island.Calls (Call, Callers, Delivery)
 import Island.Home.Beside (Deciding, Outside)
-import Island.Home.Home (Duty, Home, Machine, Revocation)
+import Island.Home.Home (Duty, Home, Machine, Revocation, Watcher)
 import Island.Home.Identity (Identity)
 import Island.Name
 import Island.Ssh.Certifying
 import Island.Ssh.Keygen (KeygenError)
 import Island.SshIdentity (Holder, NamedMachine)
+import Island.Streams
 import Island.V1.Island as Wire
 import Lib.Protobuf (Message)
 import Lib.Rpc (RpcError, Status)
 import Std.Log (Log)
+import Std.Time (Instant)
 
 /// Orders a certificate for the caller. It is in the ledger from here on.
 certify[Deciding, Fail<RpcError>](Call<Identity> call, Wire.CertifyRequest request) {
@@ -34,13 +36,8 @@ certify[Deciding, Fail<RpcError>](Call<Identity> call, Wire.CertifyRequest reque
 /// Answers with the list of the revoked certificates, which is made again only when it changed.
 revoked[Deciding, Callers, Fail<RpcError>](Call<Identity> call) {
   home = State.get()
-  holders = _holders(home)
-  domain = home.settings.domain
-  if Certifying.holderAt(holders, call.caller.from) == None { fail(_refusal) }
-  wanted = Revocation(
-    serials = home.ledger.revoked(holders, domain, call.now),
-    hosts = SshIdentity.hosts(holders, domain)
-  )
+  _ = Certifying.holderAt(_holders(home), call.caller.from).orFail(_refusal)
+  wanted = _wanted(home, call.now)
   match home.revoked {
     Some((last, list)) if last == wanted ->
       Callers.tell(call.ticket, Answered(Ok(Protobuf.encode(list)))),
@@ -56,6 +53,69 @@ revoked[Deciding, Callers, Fail<RpcError>](Call<Identity> call) {
       }
     )
   }
+}
+
+/// The same as a stream.
+watch[State<Home>, Callers, Fail<RpcError>](Call<Identity> call) {
+  home = State.get()
+  reader = Certifying.holderAt(_holders(home), call.caller.from).orFail(_refusal).key
+  revocationWatchers = home.revocationWatchers.openAnother(
+    (watcher) -> watcher.reader == reader,
+    Home.mostStreams,
+    Watcher(reader, ticket = call.ticket),
+    call.ticket,
+    call.now
+  )
+  State.update((before) -> Home(...before, revocationWatchers))
+}
+
+/// Sends every open stream the list when another one counts, and has that made first. Whom home
+/// certifies no more has its stream ended.
+show[Deciding, Callers](Instant now) {
+  holders = _holders(State.get()).map((holder) -> holder.key)
+  _endStreams((watcher) -> !holders.contains(watcher.reader))
+  home = State.get()
+  if !home.revocationWatchers.audiences().isEmpty() {
+    wanted = _wanted(home, now)
+    match home.revoked {
+      Some((last, list)) if last == wanted -> {
+        revocationWatchers = home.revocationWatchers.show(
+          now,
+          (_) -> Some(list),
+          (_, before, current) -> before != current,
+          (_, current) -> Protobuf.encode(Wire.WatchRevokedResponse(revoked = Some(current)))
+        )
+        State.update((before) -> Home(...before, revocationWatchers))
+      },
+      else -> Beside.begin(
+        KeepingRevoked,
+        () -> Outside.revocationList(wanted),
+        (outcome, _) -> match outcome {
+          Ok(list) -> State.update((before) -> Home(...before, revoked = Some((wanted, list)))),
+          // Whoever listens hears by the end of its stream that the list it has may be old.
+          Err(error) -> {
+            Log.error("could not make a list of revoked certificates: ${error.errorMessage()}", [])
+            _endStreams((_) -> True)
+          }
+        }
+      )
+    }
+  }
+}
+
+_endStreams[State<Home>, Callers](Bool fn(Watcher) isOver) {
+  open = State.get().revocationWatchers
+  revocationWatchers = open.audiences().filter(isOver).fold(open, Streams.end)
+  State.update((before) -> Home(...before, revocationWatchers))
+}
+
+Revocation _wanted(Home home, Instant now) {
+  holders = _holders(home)
+  domain = home.settings.domain
+  Revocation(
+    serials = home.ledger.revoked(holders, domain, now),
+    hosts = SshIdentity.hosts(holders, domain)
+  )
 }
 
 // Hands what `ssh-keygen` made to who asked for it.

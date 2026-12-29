@@ -11,6 +11,7 @@ import Island.Home.Dialling
 import Island.Home.PublicAddress
 import Island.Home.LogDrain
 import Island.Home.Server
+import Island.Interface (KeyedDevice)
 import Island.Journal
 import Island.Trouble (Trouble)
 import Island.Ssh.Authority
@@ -22,8 +23,8 @@ import Lib.Ip
 import Lib.Key
 import Lib.Network (Interface)
 import Lib.Rpc.Client (Security)
-import Lib.WireGuard (Device, WireGuard)
-import Lib.X25519 (PrivateKey)
+import Lib.WireGuard (WireGuard)
+import Linux.Keyed
 import Linux.OwnInterface
 import Std.Log (Log)
 import Std.Task
@@ -34,6 +35,9 @@ main[Go, Async]() {
   Trouble.runProgram(() -> match request {
     HomeCommands.Run(Argument(configuration)) -> _run(configuration),
     HomeCommands.Drain(Argument(configuration)) -> _drain(configuration),
+    HomeCommands.DrainKeys(Argument(configuration)) -> {
+      _ = LogDrain.loadKeys(LogDrain.load(configuration).keys)
+    },
     HomeCommands.Install(installing) -> Operator.run(() -> Command.run(() -> installing.run()))
   })
 }
@@ -45,7 +49,7 @@ _run[Go, Async, Fail<Trouble>](String path) {
   ))
   Journal.run(() -> Command.run(() -> _prepareAuthority(config.places.sshFolder())))
   with _really(config)
-  (privateKey, device) = _untilKeyed(config.interface, False)
+  KeyedDevice(privateKey, device) = Keyed.whenKeyed(config.interface)
   settings = config.settings(privateKey)
   edge = device.peers.find((peer) -> peer.publicKey == settings.edge.publicKey)
   inUse = edge.flatMap((peer) -> peer.presharedKey)
@@ -86,23 +90,6 @@ _prepareAuthority[Go, Commands, Log](String folder) {
     Ok(_) -> (),
     Err(error) ->
       Log.error("the SSH certificate authority is not ready: ${error.errorMessage()}", [])
-  }
-}
-
-// The host may still be making the interface when the agent starts.
-(PrivateKey, Device) _untilKeyed[WireGuard, Clock, Log](InterfaceName interface, Bool isTold) {
-  read = WireGuard.read(interface)
-  match read {
-    Ok(Device(privateKey = Some(key), ...) as device) -> (key, device),
-    else -> {
-      reason = match read {
-        Err(error) -> error.errorMessage(),
-        Ok(_) -> "it has no key"
-      }
-      if !isTold { Log.warning("waiting for ${interface}: ${reason}", []) }
-      Clock.sleep(Time.seconds(1))
-      _untilKeyed(interface, True)
-    }
   }
 }
 

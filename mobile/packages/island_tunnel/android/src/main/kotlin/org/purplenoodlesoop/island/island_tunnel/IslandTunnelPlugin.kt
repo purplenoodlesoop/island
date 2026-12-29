@@ -138,7 +138,6 @@ class IslandTunnelPlugin :
                 result.success(null)
             }
             "state" -> Island.work(result, main) { Island.state() }
-            "pushes" -> result.success(true)
             "log" -> {
                 IslandLog.record(call.argument<String>("category") ?: "follow", call.argument<String>("message").orEmpty(), call.argument<Boolean>("error") == true, "app")
                 result.success(null)

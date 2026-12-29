@@ -239,8 +239,7 @@ type _KeepSsh(
   UInt16 port,
   String state,
   Option<String> hostKey,
-  Array<LocalUser> users as "user",
-  Int every
+  Array<LocalUser> users as "user"
 )
 
 instance FromFlag<_KeepSsh> {
@@ -251,8 +250,7 @@ instance FromFlag<_KeepSsh> {
       port = Flags.about("The hub's port").or(740),
       state = Flags.of("FOLDER", "Where all is kept").or("/var/lib/island-ssh"),
       hostKey = Flags.of("FILE", "The host's private key; the .pub beside it is certified"),
-      users = Flags.of("USER", "A local user who gets a key, certified as this machine"),
-      every = Flags.of("SECONDS", "The time between rounds").or(10)
+      users = Flags.of("USER", "A local user who gets a key, certified as this machine")
     ))
   }
 }
@@ -272,9 +270,8 @@ Command<Request> _ssh = Flags.group("ssh", "SSH by island identity.", [
   Flags.command(
     "run",
     "Keep this machine's SSH certificates, the authority and the revocation list from the hub.",
-    (_KeepSsh(hub, port, state, hostKey, users, every)) -> KeepSsh(
-      Keeping(home = Endpoint(ip = hub, port), state, hostKey, users, every = Time.seconds(every))
-    )
+    (_KeepSsh(hub, port, state, hostKey, users)) ->
+      KeepSsh(Keeping(home = Endpoint(ip = hub, port), state, hostKey, users))
   ),
   Flags.command(
     "principals",

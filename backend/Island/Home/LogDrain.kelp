@@ -48,14 +48,18 @@ Duration patience = Time.seconds(30)
 
 /// Takes batches until the program is told to stop.
 run[Go, Async, Http, Clock, Log, Fail<Trouble>](String path) {
-  text = Trouble.withFiles(() -> File.read(path))
-  Config config = Trouble.saying(Json.errorMessage, () -> Json.decode(text))
+  config = load(path)
   keys = loadKeys(config.keys)
   Log.info("the log drain listens on ${config.host}:${config.port}", [])
   listen = Plain(Endpoint(ip = config.host, port = config.port))
   route = Server.unary(Wire.logsShip, (_, request) -> config.take(keys, request))
   with Trouble.saying(Rpc.errorMessage)
   Server.serve(listen, Server.usual, [route], (_) -> Task.forever())
+}
+
+Config load[Go, Fail<Trouble>](String path) {
+  text = Trouble.withFiles(() -> File.read(path))
+  Trouble.saying(Json.errorMessage, () -> Json.decode(text))
 }
 
 /// Opens a batch and hands its lines to the log store.

@@ -1,0 +1,38 @@
+/// The island's WireGuard interface, which the host may still be making when a program starts.
+
+import Island.Interface (KeyedDevice)
+import Island.Trouble (Trouble)
+import Lib.InterfaceName (InterfaceName)
+import Lib.Network
+import Lib.WireGuard (WireGuard)
+import Std.Chan (Chan)
+import Std.Log (Log)
+import Std.Task
+import Std.Time
+
+/// The interface once it is there with its private key.
+///
+/// The kernel announces interfaces and no keys. wg-quick, systemd-networkd and NixOS set the key
+/// before they bring the interface up, so it is read again whenever an interface changes.
+KeyedDevice whenKeyed[Go, Async, WireGuard, Log, Fail<Trouble>](InterfaceName interface) {
+  match Interface.keyed(interface) {
+    Ok(found) -> found,
+    Err(reason) -> {
+      Log.warning("waiting for ${interface} to be up with its key: ${reason}", [])
+      found = Chan.make(1)
+      with Trouble.saying(Network.errorMessage)
+      Task.race(
+        () -> {
+          Network.watch(Time.milliseconds(200), (_) ->
+            Interface.keyed(interface).toOption().forEach((keyed) -> found.send(keyed))
+          )
+          Task.forever()
+        },
+        () -> match found.receive() {
+          Some(keyed) -> keyed,
+          None -> unreachable("nobody closes the channel")
+        }
+      )
+    }
+  }
+}

@@ -66,9 +66,10 @@ Array<String> hosts(Array<Holder> holders, String domain) {
   (now.add(headStart), now.add(lifetime))
 }
 
-/// Whether to ask for a new certificate: of this one's time, as much is over as is left.
-Bool isDue(Certificate certificate, Instant now) {
-  certificate.validFrom.elapsed(now) >= now.elapsed(certificate.validUntil)
+/// When to ask for a new certificate: once as much of this one's time is over as is left.
+Instant dueAt(Certificate certificate) {
+  whole = certificate.validFrom.elapsed(certificate.validUntil)
+  certificate.validFrom.add(Time.milliseconds(whole.toMilliseconds() / 2))
 }
 
 /// The serials to revoke: of certificates still valid whose holder is no longer what they say.

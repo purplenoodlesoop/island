@@ -1,5 +1,8 @@
 /// Home's address on the internet. Home routers tell it to nobody, so home asks independent
 /// services, and signs the address into its directory when all of them say the same.
+///
+/// Two things tell home that its address may be another: a change of its own network, and the edge,
+/// which sees where home's packets come from. Nothing is asked without a reason.
 
 import Island.Home.Beside (Deciding, Outside)
 import Island.Home.Home (Duty, Home)
@@ -7,23 +10,20 @@ import Lib.Ip (Endpoint, Ip)
 import Std.Log (Log)
 import Std.Time (Duration, Instant)
 
-/// How long home goes without asking when nothing gives a reason to, and after answers that did not
-/// agree.
-Duration backstop = Time.hours(1)
-
+/// How long home waits before it asks once more after answers that did not agree.
 Duration retry = Time.minutes(1)
 
 /// Has home ask, as soon as the services have answered what they are asked already.
 ask[State<Home>, Log](String reason, Instant now) {
   Log.info("asking for the hub's public address after ${reason}", [])
-  State.update((home) -> Home(...home, askAt = now))
+  State.update((home) -> Home(...home, askAt = Some(now)))
 }
 
 /// Asks when it is time to.
 look[Deciding](Instant now) {
   home = State.get()
-  if home.askAt <= now && !Beside.isBusy(home, AskingAddress) {
-    State.update((before) -> Home(...before, askAt = now.add(backstop)))
+  if home.askAt.any((at) -> at <= now) && !Beside.isBusy(home, AskingAddress) {
+    State.update((before) -> Home(...before, askAt = None))
     Beside.begin(AskingAddress, () -> Outside.publicAddresses(), _hear)
   }
 }
@@ -39,8 +39,8 @@ _hear[State<Home>, Log](Array<Option<Ip>> answers, Instant now) {
     },
     else -> {
       Log.info("the hub's public address is still unknown; asking again in ${retry}", [])
-      askAt = home.askAt.min(now.add(retry))
-      State.update((before) -> Home(...before, askAt))
+      askAt = home.askAt.getOr(now.add(retry))
+      State.update((before) -> Home(...before, askAt = Some(askAt)))
     }
   }
 }

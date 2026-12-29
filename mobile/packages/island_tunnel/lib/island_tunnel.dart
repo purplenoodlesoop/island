@@ -98,8 +98,7 @@ abstract interface class TunnelNetwork {
 }
 
 abstract interface class TunnelEvents {
-  Future<bool> pushes();
-
+  /// Ends when the tunnel can say no more, as when the Linux helper restarts.
   Stream<TunnelEvent> events();
 }
 
@@ -325,20 +324,6 @@ final class IslandTunnel {
           ),
     _ => const Stream.empty(),
   };
-
-  Future<bool> pushes() async {
-    if (platform case final TunnelEvents system) {
-      try {
-        return await system.pushes().timeout(
-          answerWithin,
-          onTimeout: () => false,
-        );
-      } on Object catch (_) {
-        return false;
-      }
-    }
-    return false;
-  }
 
   Stream<TunnelEvent> events() => switch (platform) {
     final TunnelEvents system => system.events().handleError((Object _) {}),

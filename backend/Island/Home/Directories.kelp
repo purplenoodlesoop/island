@@ -18,9 +18,6 @@ import Lib.X25519 (PublicKey)
 import Std.Array
 import Std.Time (Instant)
 
-/// The most streams of one device. One more ends the oldest.
-Int mostStreams = 4
-
 /// Takes what a device says of itself and answers with its directory.
 Wire.HubDirectoryResponse directory[State<Home>, Secrets](
   Call<Identity> call,
@@ -34,13 +31,13 @@ Wire.HubDirectoryResponse directory[State<Home>, Secrets](
 /// The same as a stream.
 watch[State<Home>, Callers](Call<Identity> call, Wire.WatchDirectoryRequest request) {
   reader = _reportedBy(call, request)
-  open = State.get().watchers
-  own = open.audiences().filter((watcher) -> watcher.reader == reader)
-  room = match own {
-    [oldest, ...] if own.length() >= mostStreams -> open.end(oldest),
-    else -> open
-  }
-  watchers = room.open(Watcher(reader, ticket = call.ticket), call.ticket, call.now)
+  watchers = State.get().watchers.openAnother(
+    (watcher) -> watcher.reader == reader,
+    Home.mostStreams,
+    Watcher(reader, ticket = call.ticket),
+    call.ticket,
+    call.now
+  )
   State.update((home) -> Home(...home, watchers))
 }
 

@@ -12,19 +12,23 @@ import "package:island/ssh/termux_access.dart";
 
 final sshAsked = Event<void>();
 
+const _afterFailure = Duration(hours: 1);
+
 final sshAccess = Store<TermuxMissing?>.accum((ctx) {
-  Timer? backstop;
-  void renewed() {
-    backstop?.cancel();
-    // The SSH chain's one backstop: access is renewed when the roster
-    // changes (which is what revokes), on approval, when the tunnel starts,
-    // on a wake and on a network change; only if none of those comes for six
-    // hours is it renewed anyway, well inside the certificate's half life.
-    backstop = Timer(const Duration(hours: 6), () => sshAsked(ctx));
+  Timer? renewal;
+  // Access follows the roster (which is what revokes), an approval, the
+  // tunnel's start, a wake and a network change. By itself only the certificate
+  // comes due, at half its life, and what failed is tried again.
+  void again(Duration wait) {
+    renewal?.cancel();
+    renewal = Timer(
+      wait.isNegative ? _afterFailure : wait,
+      () => sshAsked(ctx),
+    );
   }
 
   ctx
-    ..on(ctx.dispose).run((_) => backstop?.cancel())
+    ..on(ctx.dispose).run((_) => renewal?.cancel())
     ..on(trusted).run((_) => sshAsked(ctx))
     ..on(tunnelStarted).run((_) => sshAsked(ctx))
     ..on(networkChanged).run((_) => sshAsked(ctx))
@@ -35,7 +39,7 @@ final sshAccess = Store<TermuxMissing?>.accum((ctx) {
       }
     })
     ..on(sshAsked).drop((_) async* {
-      renewed();
+      renewal?.cancel();
       final at = ctx.read(deployment);
       if (at == null || !ctx.read(approved)) {
         return;
@@ -49,17 +53,24 @@ final sshAccess = Store<TermuxMissing?>.accum((ctx) {
           if (kept.line case final String line) {
             note(ctx, "ssh", line);
           }
+          if (kept.renewAt case final DateTime at) {
+            again(at.difference(DateTime.now()));
+          }
           yield (_) => kept.missing;
         } else if (Platform.isMacOS && ctx.read(active)) {
           if (Platform.environment["HOME"] case final String home) {
-            for (final line in await SshAccess(
-              SshLayout.of(home),
-            ).keep(at, DateTime.now())) {
+            final kept = await SshAccess(SshLayout.of(home))
+                .keep(at, DateTime.now());
+            for (final line in kept.lines) {
               note(ctx, "ssh", line);
+            }
+            if (kept.renewAt case final DateTime at) {
+              again(at.difference(DateTime.now()));
             }
           }
         }
       } on Object catch (error) {
+        again(_afterFailure);
         note(
           ctx,
           "ssh",

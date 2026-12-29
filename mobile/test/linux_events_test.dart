@@ -110,33 +110,6 @@ void main() {
     },
   );
 
-  group("pushes", () {
-    test("is true when watch answers watching", () async {
-      final helper = await _Helper.serving([watching]);
-      expect(await IslandTunnelLinux(socket: helper.path).pushes(), isTrue);
-      expect(helper.calls, [
-        {"call": "watch"},
-      ]);
-    });
-
-    test("is false when an older helper answers an error", () async {
-      final helper = await _Helper.serving([
-        {"reply": "error", "message": "no such call: watch"},
-      ]);
-      expect(await IslandTunnelLinux(socket: helper.path).pushes(), isFalse);
-    });
-
-    test("is false with no helper", () async {
-      final directory = await Directory.systemTemp.createTemp("island-none");
-      addTearDown(() => directory.delete(recursive: true));
-      expect(
-        await IslandTunnelLinux(socket: "${directory.path}/tunnel.sock")
-            .pushes(),
-        isFalse,
-      );
-    });
-  });
-
   group("events", () {
     test("skip the reply and yield the replayed state and links, handshakes "
         "in milliseconds", () async {
@@ -188,6 +161,17 @@ void main() {
           .events()
           .listen(null, onDone: done.complete);
       await done.future.timeout(const Duration(seconds: 5));
+    });
+
+    test("end at once with no helper", () async {
+      final directory = await Directory.systemTemp.createTemp("island-none");
+      addTearDown(() => directory.delete(recursive: true));
+      expect(
+        await IslandTunnelLinux(socket: "${directory.path}/tunnel.sock")
+            .events()
+            .toList(),
+        isEmpty,
+      );
     });
 
     test("end at once against an older helper", () async {

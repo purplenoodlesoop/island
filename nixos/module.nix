@@ -796,8 +796,15 @@ in
         description = "Keep the hub's island peers equal to the members";
         wantedBy = [ "multi-user.target" ];
         path = [ config.programs.ssh.package ];
-        after = [ "wireguard-${cfg.agent.interface}.service" ];
-        wants = [ "wireguard-${cfg.agent.interface}.service" ];
+        # The drain's keys are there once its unit has started, and the agent reads them when it starts.
+        after = [
+          "wireguard-${cfg.agent.interface}.service"
+        ]
+        ++ lib.optional cfg.agent.drain.enable "island-drain.service";
+        wants = [
+          "wireguard-${cfg.agent.interface}.service"
+        ]
+        ++ lib.optional cfg.agent.drain.enable "island-drain.service";
         serviceConfig = hardening // {
           ExecStart = "${cfg.agent.package}/bin/island-agent run ${agentConfig}";
           RuntimeDirectory = "island-agent";
@@ -827,6 +834,7 @@ in
         wantedBy = [ "multi-user.target" ];
         after = [ "network.target" ];
         serviceConfig = hardening // {
+          ExecStartPre = "${cfg.agent.package}/bin/island-agent drain-keys ${drainConfig}";
           ExecStart = "${cfg.agent.package}/bin/island-agent drain ${drainConfig}";
           DynamicUser = true;
           StateDirectory = "island-drain";

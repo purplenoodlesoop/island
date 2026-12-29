@@ -204,31 +204,6 @@ class Edge {
     }
   }
 
-  static Future<SignedDirectory> hubDirectory(
-    Deployment at,
-    Iterable<String> candidates,
-    String start,
-  ) async {
-    final channel = _hub(at);
-    try {
-      return (await HubClient(channel).directory(
-        HubDirectoryRequest(
-          start: base64Decode(start),
-          candidates: [
-            for (final candidate in candidates)
-              Candidate(
-                host: candidate.endpointHost?.address ?? "",
-                port: int.tryParse(candidate.split(":").last) ?? 0,
-              ),
-          ],
-        ),
-        options: CallOptions(timeout: const Duration(seconds: 15)),
-      )).directory;
-    } finally {
-      await channel.shutdown();
-    }
-  }
-
   static Stream<SignedDirectory> watchDirectory(
     Deployment at,
     Iterable<String> candidates,
@@ -252,10 +227,6 @@ class Edge {
           yield response.directory;
         }
       }
-    } on GrpcError catch (error) {
-      throw error.code == StatusCode.unimplemented
-          ? const HubStreamless()
-          : error;
     } finally {
       await channel.shutdown();
     }
@@ -407,13 +378,6 @@ class Edge {
       ),
     );
   }
-}
-
-final class HubStreamless implements Exception {
-  const HubStreamless();
-
-  @override
-  String toString() => "home does not offer the directory stream";
 }
 
 final class CallTagging extends ClientInterceptor {

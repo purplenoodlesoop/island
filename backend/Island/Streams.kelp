@@ -31,6 +31,23 @@ Streams<a, s> open[Hash<a>, Callers](
   Streams(...others, open = others.open.insert(audience, stream))
 }
 
+/// Opens one more stream for those audiences that are the same device. When they have `most` already,
+/// the first of them ends.
+Streams<a, s> openAnother[Hash<a>, Callers](
+  Streams<a, s> streams,
+  Bool fn(a) isTheirs,
+  Int most,
+  a audience,
+  Ticket ticket,
+  Instant now
+) {
+  room = match streams.audiences().filter(isTheirs) {
+    [oldest, ...] as own if own.length() >= most -> streams.end(oldest),
+    else -> streams
+  }
+  room.open(audience, ticket, now)
+}
+
 /// Ends the stream of the audience, if it has one.
 Streams<a, s> end[Hash<a>, Callers](Streams<a, s> streams, a audience) {
   streams.open.get(audience).forEach((stream) -> Callers.tell(stream.ticket, Over))

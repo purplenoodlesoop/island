@@ -143,8 +143,6 @@ public class IslandTunnelPlugin: NSObject, FlutterPlugin {
             result(nil)
         case "state":
             Task { result(Self.named(await self.existing()?.connection.status)) }
-        case "pushes":
-            result(true)
         case "log":
             let arguments = call.arguments as? [String: Any]
             let category = (arguments?["category"] as? String).flatMap(IslandLog.Category.init(rawValue:)) ?? .follow
@@ -605,9 +603,7 @@ final class Pushes: NSObject, FlutterStreamHandler {
     private var asks = 0
     private var lastState: String?
     private var generation = 0
-    private var reading: DispatchSourceTimer?
-    private var heard: [String: Int] = [:]
-    private var alive: [String: Bool] = [:]
+    private var failures = 0
 
     func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
         stop()
@@ -656,7 +652,8 @@ final class Pushes: NSObject, FlutterStreamHandler {
         session = nil
         listening = false
         lastState = nil
-        unread()
+        asks += 1
+        failures = 0
     }
 
     private func changed(_ pushed: NETunnelProviderSession?) {
@@ -682,7 +679,7 @@ final class Pushes: NSObject, FlutterStreamHandler {
             // answered: forget it, so the next connect asks again.
             listening = false
             asks += 1
-            unread()
+            failures = 0
         }
     }
 
@@ -718,9 +715,9 @@ final class Pushes: NSObject, FlutterStreamHandler {
                     return
                 }
                 if events == nil {
-                    self.read()
+                    self.listenLater()
                 } else {
-                    self.unread()
+                    self.failures = 0
                     self.listen()
                 }
             }
@@ -729,55 +726,25 @@ final class Pushes: NSObject, FlutterStreamHandler {
             try session.sendProviderMessage(Data("events".utf8), responseHandler: done)
         } catch {
             listening = false
-            read()
+            listenLater()
         }
     }
 
-    // Clock 1 of docs/reactive.md, reading WireGuard, kept only while the
-    // running extension does not push (one started before an update): the
-    // app reads its handshakes every five seconds, passes on only what
-    // changed, and asks for the extension's pushes again with each read.
-    private func read() {
-        guard reading == nil else {
-            return
+    // The extension went away with the request, or is one that says nothing by
+    // itself: it is asked again after a wait that grows for as long as it does
+    // not answer, and at once when the tunnel's state changes.
+    private func listenLater() {
+        if failures == 0 {
+            IslandLog.record(.follow, "the tunnel does not say what changes: asking it again until it does")
         }
-        IslandLog.record(.follow, "the tunnel does not push its links: reading them every 5 s until it does")
-        heard = [:]
-        alive = [:]
-        let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(deadline: .now(), repeating: 5)
-        timer.setEventHandler { [weak self] in
-            guard let self, let session = self.session, !self.listening else {
+        failures += 1
+        let asked = asks
+        DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(min(1 << min(failures, 6), 60))) { [weak self] in
+            guard let self, self.asks == asked, self.sink != nil else {
                 return
-            }
-            try? session.sendProviderMessage(Data("handshakes".utf8)) { data in
-                let read = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Int] } ?? [:]
-                DispatchQueue.main.async { self.readHandshakes(read) }
             }
             self.listen()
         }
-        timer.resume()
-        reading = timer
-    }
-
-    private func readHandshakes(_ read: [String: Int]) {
-        guard reading != nil else {
-            return
-        }
-        let now = Int(Date().timeIntervalSince1970 * 1000)
-        for (key, at) in read {
-            let fresh = at > 0 && now - at < 180_000
-            if heard[key] != at || alive[key] != fresh {
-                heard[key] = at
-                alive[key] = fresh
-                sink?(["event": "link", "key": key, "handshake": at])
-            }
-        }
-    }
-
-    private func unread() {
-        reading?.cancel()
-        reading = nil
     }
 }
 

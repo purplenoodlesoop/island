@@ -133,8 +133,7 @@ machine[Test, Go, Async](
       home = Endpoint(ip = TestKeys.ip(1), port = 740),
       state = "${folder}/state",
       hostKey = Some("${folder}/host"),
-      users = [],
-      every = Time.seconds(10)
+      users = []
     )
     _ = runState(Home(ledger = Empty.empty(), list = None), () ->
       action(folder, (now, machines) -> round(keeping, "${folder}/ca", now, machines))
@@ -157,18 +156,15 @@ Array<String> round[Go, Commands, State<Home>, Fail<KeygenError>](
   hosts = SshIdentity.hosts(holders, "island")
   from = Endpoint(ip = TestKeys.ip(2), port = 1000)
   refusal = RpcError(status = PermissionDenied, message = "the hub does not certify this")
-  (outcome, lines) = logged(() -> try(() -> match keeping.refresh() {
+  serials = State.get().ledger.revoked(holders, "island", now)
+  list = match State.get().list {
+    Some((last, made)) if last == serials -> made,
+    else -> Ca.list(ca, serials, hosts)
+  }
+  State.update((home) -> Home(...home, list = Some((serials, list))))
+  (_, lines) = logged(() -> match keeping.refresh(list) {
     Clock.now() -> now,
     Clock.sleep(_) -> (),
-    Authority.revoked() -> {
-      serials = State.get().ledger.revoked(holders, "island", now)
-      list = match State.get().list {
-        Some((last, made)) if last == serials -> made,
-        else -> Ca.list(ca, serials, hosts)
-      }
-      State.update((home) -> Home(...home, list = Some((serials, list))))
-      Ok(list)
-    },
     Authority.certify(request) -> {
       ordered = State.modify((home) -> {
         (order, ledger) = Certifying.order(home.ledger, holders, "island", from, request, now)
@@ -179,11 +175,8 @@ Array<String> round[Go, Commands, State<Home>, Fail<KeygenError>](
         None -> Err(refusal)
       }
     }
-  }))
-  match outcome {
-    Ok(()) -> lines,
-    Err(error) -> [error.errorMessage()]
-  }
+  })
+  lines
 }
 
 (a, Array<String>) logged[r](a fn[Log, r]() action) {

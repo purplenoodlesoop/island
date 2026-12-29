@@ -34,7 +34,7 @@ run[Following, Outside](
 ) {
   begun = Chan.make(64)
   Trouble.withFiles(() -> config.places.tell(home))
-  (_, first) = _follow(config, begun, home, Happened(Step.start))
+  (_, first) = _follow(config, begun, _withDrain(config, home), Happened(Step.start))
   with Trouble.saying(Rpc.errorMessage)
   Serving.serve(
     [(Plain(config.serving), Served.hub)],
@@ -72,14 +72,24 @@ _work[Go, Async, Outside](Chan<Work> begun, fn[Async](Turn) give) {
   match Interface.read(config.interface) {
     Some(device) -> {
       _ = Interface.change(config.interface, Peers.repairs(before, device.peers))
-      drain = config.drain.flatMap(_madeBy)
-      _follow(config, begun, before, Happened(Step.looked(device, drain)))
+      _follow(config, begun, before, Happened(Step.looked(device)))
     },
     None -> ([], before)
   }
 }
 
-// The public keys that the drain makes when it starts for the first time.
+// The drain's keys are made once and before the agent starts (`island-agent drain-keys`).
+Home _withDrain[Go, Log](Config config, Home home) {
+  drain = config.drain.flatMap(_madeBy)
+  if config.drain != None && drain == None {
+    Log.error(
+      "the log drain has no keys: no device sends its logs until this program starts again",
+      []
+    )
+  }
+  Home(...home, drain)
+}
+
 Option<LogDrain> _madeBy[Go](Drain drain) {
   read = (String name) -> try(() -> File.readBytes("${drain.keys}/${name}"))
   match (read("x25519.pub"), read("kem.pub")) {

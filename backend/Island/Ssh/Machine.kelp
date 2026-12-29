@@ -1,8 +1,9 @@
 /// `island ssh run`: keeps this machine's SSH certificates, and what sshd and ssh need to believe the
 /// others'.
 ///
-/// Every few seconds it asks home for the revocation list, so that whoever leaves the island loses its
-/// logins, and renews each certificate that is due. Without home, everything stays as it was.
+/// Home tells it the revocation list the moment that another one counts, so that whoever leaves the
+/// island loses its logins, and it renews each certificate when that is due. Without home, everything
+/// stays as it was.
 
 import Island.Ssh.ClientFiles (LocalUser)
 import Island.Ssh.Keygen (KeygenError)
@@ -12,14 +13,16 @@ import Island.V1.Island as Wire (CertificateKind)
 import Lib.Command (Commands)
 import Lib.Ip (Endpoint)
 import Lib.Rpc (Address, RpcError)
-import Lib.Rpc.Client (Destination, Security, Target)
+import Lib.Rpc.Client (Destination, Options, Security, Target)
 import Lib.Ssh (Certificate, Kind, PublicKey)
 import Lib.Unix
 import Std.Bytes (Bytes)
+import Std.Chan (Chan)
 import Std.File (FileError)
 import Std.Log (Log)
 import Std.String
-import Std.Time (Clock, Duration)
+import Std.Task
+import Std.Time (Clock, Duration, Instant)
 
 type Keeping(
   /// Home, on the island.
@@ -29,13 +32,11 @@ type Keeping(
   /// The host's private key. Its public half is certified.
   Option<String> hostKey,
   /// Users who get a key and are certified as this machine.
-  Array<LocalUser> users,
-  Duration every
+  Array<LocalUser> users
 )
 
 /// Home as the authority.
 effect Authority {
-  Result<RpcError, Wire.RevokedResponse> revoked(),
   Result<RpcError, Wire.CertifyResponse> certify(Wire.CertifyRequest request)
 }
 
@@ -50,60 +51,124 @@ keep[Working, Async, Fail<Trouble>](Keeping keeping) {
     Unix.setMode(keeping.state, Unix.executable)
     Unix.setMode("${keeping.state}/users", Unix.executable)
   })
-  keeping._keepOn()
+  lists = Chan.make(0)
+  Task.scope(() -> {
+    Task.start(() -> _listen(keeping.home, lists, _shortest))
+    Task.start(() -> keeping._keepUp(lists, _shortest, None))
+  })
 }
 
-a _keepOn[Working, Async](Keeping keeping) {
-  reached = try(() -> _asking(keeping.home, () -> keeping.refresh()))
-  match reached {
-    Ok(()) -> (),
-    Err(error) -> Log.warning("the hub did not answer for SSH: ${error.errorMessage()}", [])
-  }
-  Clock.sleep(keeping.every)
-  keeping._keepOn()
+/// How long to wait before the next try, when something failed: twice as long each time, from the
+/// shortest on, since nothing tells when it would succeed.
+Duration _shortest = Time.seconds(2)
+
+Duration _doubled(Duration wait, Duration most) {
+  Time.milliseconds(wait.toMilliseconds() * 2).min(most)
 }
+
+// Hands on each list that says something else than the last, and the first of each stream, since what
+// failed before may succeed now that home is there again.
+a _listen[Go, Async, Log](Endpoint home, Chan<Wire.RevokedResponse> lists, Duration wait) {
+  (ended, last) = runState(None, () -> try(() -> {
+    with connection = _targetOf(home).connect()
+    with message = connection.receive(Wire.hubWatchRevoked, Wire.WatchRevokedRequest, _open)
+    news = State.modify((last) ->
+      (if message.revoked == last { None } else { message.revoked }, message.revoked)
+    )
+    news.forEach((list) -> lists.send(list))
+  }))
+  reason = match ended {
+    Ok(()) -> "it ended the stream",
+    Err(error) -> error.errorMessage()
+  }
+  now = if last == None { wait } else { _shortest }
+  Log.warning("the hub does not tell what is revoked, listening again in ${now}: ${reason}", [])
+  Task.sleep(now)
+  _listen(home, lists, _doubled(now, Time.seconds(15)))
+}
+
+// Home says something every 20 seconds.
+Options _open = Options(...Client.usual, deadline = None, silence = Some(Time.seconds(45)))
+
+// A round for each list, and one when a certificate is due.
+a _keepUp[Working, Async](
+  Keeping keeping,
+  Chan<Wire.RevokedResponse> lists,
+  Duration wait,
+  Option<(Wire.RevokedResponse, Next)> before
+) {
+  news = lists.onReceive((list) -> list.map((one) -> (one, _shortest)))
+  again = match before {
+    Some((list, At(due))) -> [Chan.onTimeout(Clock.now().elapsed(due), () -> Some((list, wait)))],
+    Some((list, AfterFailure)) -> [Chan.onTimeout(wait, () -> Some((list, wait)))],
+    Some((_, AtNews)) | None -> []
+  }
+  match Chan.select([news] ++ again) {
+    Some((list, now)) -> {
+      next = _asking(keeping.home, () -> keeping.refresh(list))
+      longer = if next == AfterFailure { _doubled(now, Time.hours(1)) } else { _shortest }
+      keeping._keepUp(lists, longer, Some((list, next)))
+    },
+    None -> unreachable("nobody closes the channel")
+  }
+}
+
+/// When there is something to do again besides at the next list.
+type Next =
+  | AtNews
+  /// A certificate is due.
+  | At(Instant)
+  /// Something failed that may succeed later.
+  | AfterFailure
 
 /// One round. What fails for one certificate does not keep the others from being renewed.
-refresh[Authority, Working, Fail<RpcError>](Keeping keeping) {
-  Wire.RevokedResponse(krl, authority = authorityText, hosts) = match Authority.revoked() {
-    Ok(answer) -> answer,
-    Err(error) -> fail(error)
-  }
+Next refresh[Authority, Working](Keeping keeping, Wire.RevokedResponse list) {
+  Wire.RevokedResponse(krl, authority = authorityText, hosts) = list
   Keeping(state, hostKey, users, ...) = keeping
-  with _attempt("what home says of SSH was not kept")
-  authority =
-    Ssh.parse(authorityText).orFail(Trouble(words = "home's certificate authority does not read"))
-  text = (String file, String content) -> _place("${state}/${file}", Bytes.fromString(content))
-  _place("${state}/revoked.krl", krl)
-  text("authority.pub", "${authority}\n")
-  text("known_hosts", ClientFiles.knownHosts(hosts, authority))
-  text("ssh_config", ClientFiles.clientConfig(state, hosts, users))
-  hostKey.forEach((path) -> _attempt("the host certificate was not renewed", () ->
-    _certify(state, authority, Ssh.Host, "${path}.pub", "${state}/host-cert.pub")
-  ))
-  users.forEach((user) -> _attempt(
-    "the SSH certificate of ${user.toText()} was not renewed",
-    () -> {
-      key = ClientFiles.keyOf(state, user)
-      _makeKey(user, key)
-      _certify(state, authority, User, "${key}.pub", "${key}-cert.pub")
-    }
-  ))
+  kept = _attempt("what home says of SSH was not kept", () -> {
+    authority =
+      Ssh.parse(authorityText).orFail(Trouble(words = "home's certificate authority does not read"))
+    text = (String file, String content) -> _place("${state}/${file}", Bytes.fromString(content))
+    _place("${state}/revoked.krl", krl)
+    text("authority.pub", "${authority}\n")
+    text("known_hosts", ClientFiles.knownHosts(hosts, authority))
+    text("ssh_config", ClientFiles.clientConfig(state, hosts, users))
+    host = hostKey.map((path) -> _attempt("the host certificate was not renewed", () ->
+      _certify(state, authority, Ssh.Host, "${path}.pub", "${state}/host-cert.pub")
+    ))
+    others = users.map((user) ->
+      _attempt("the SSH certificate of ${user.toText()} was not renewed", () -> {
+        key = ClientFiles.keyOf(state, user)
+        _makeKey(user, key)
+        _certify(state, authority, User, "${key}.pub", "${key}-cert.pub")
+      })
+    )
+    _firstOf(host.map((one) -> [one] ++ others).getOr(others))
+  })
+  kept.getOr(AfterFailure)
+}
+
+// Of when each certificate is due, `None` for one that could not be renewed.
+Next _firstOf(Array<Option<Instant>> due) {
+  if due.contains(None) {
+    AfterFailure
+  } else {
+    due.filterMap((one) -> one).sort((one) -> one).get(0).map(At).getOr(AtNews)
+  }
 }
 
 /// Handles `Authority` with calls to home, from a port that only root may take: home certifies a
 /// machine for nobody else.
-a _asking[Go, Async, Fail<RpcError>, r](
-  Endpoint home,
-  a fn[Authority, Fail<RpcError>, r]() action
-) {
-  target =
-    Target(to = FromPrivilegedPort(host = home.ip.format(), port = home.port), security = Plaintext)
-  target.connect((connection) -> match action() {
-    Authority.revoked() ->
-      try(() -> connection.call(Wire.hubRevoked, Wire.RevokedRequest, Client.usual)),
-    Authority.certify(request) -> try(() -> connection.call(Wire.hubCertify, request, Client.usual))
-  })
+a _asking[Go, Async, r](Endpoint home, a fn[Authority, r]() action) {
+  match action() {
+    Authority.certify(request) -> try(() -> _targetOf(home).connect((connection) ->
+      connection.call(Wire.hubCertify, request, Client.usual)
+    ))
+  }
+}
+
+Target _targetOf(Endpoint home) {
+  Target(to = FromPrivilegedPort(host = home.ip.format(), port = home.port), security = Plaintext)
 }
 
 // Gives the user a key, once. Whom it belongs to is set every time, in case that the program ended
@@ -125,8 +190,9 @@ _makeKey[Commands, Log, Go, Fail<Trouble>](LocalUser user, String key) {
   if isNew { Log.info("made an SSH key for ${name}", []) }
 }
 
-// Asks for a new certificate unless the one that is there is good and has half its time left.
-_certify[Authority, Commands, Clock, Log, Go, Fail<Trouble>](
+// Asks for a new certificate unless the one that is there is good and has half its time left. Gives
+// when the one that is there then is due.
+Instant _certify[Authority, Commands, Clock, Log, Go, Fail<Trouble>](
   String state,
   PublicKey authority,
   Kind kind,
@@ -141,32 +207,36 @@ _certify[Authority, Commands, Clock, Log, Go, Fail<Trouble>](
     Err(_) -> None
   }
   now = Clock.now()
-  isGood = match held {
-    Some(certificate) if isFor(certificate) && !SshIdentity.isDue(certificate, now) ->
-      !_keygen(() -> Keygen.isRevoked("${state}/revoked.krl", path)),
-    else -> False
+  good = match held {
+    Some(certificate) if isFor(certificate) && now < SshIdentity.dueAt(certificate) ->
+      if _keygen(() -> Keygen.isRevoked("${state}/revoked.krl", path)) { None } else { held },
+    else -> None
   }
-  if !isGood {
-    wireKind = match kind {
-      Ssh.Host -> CertificateKindHost,
-      User -> CertificateKindUser
-    }
-    request = Wire.CertifyRequest(publicKey = key.format(), kind = wireKind)
-    text = Trouble.orTrouble(Authority.certify(request), Rpc.errorMessage).certificate
-    match Ssh.parseCertificate(text) {
-      Some(certificate) if isFor(certificate) -> {
-        Trouble.withFiles(() -> Unix.replace(path, Bytes.fromString("${text}\n"), Unix.readable))
-        principals = String.join(certificate.principals, ",")
-        name = match kind {
-          Ssh.Host -> "host",
-          User -> "user"
-        }
-        Log.info(
-          "SSH ${name} certificate ${certificate.id} for ${principals} until ${certificate.validUntil}",
-          []
-        )
-      },
-      else -> Trouble.trouble("the hub's certificate is not for this key")
+  match good {
+    Some(certificate) -> SshIdentity.dueAt(certificate),
+    None -> {
+      wireKind = match kind {
+        Ssh.Host -> CertificateKindHost,
+        User -> CertificateKindUser
+      }
+      request = Wire.CertifyRequest(publicKey = key.format(), kind = wireKind)
+      text = Trouble.orTrouble(Authority.certify(request), Rpc.errorMessage).certificate
+      match Ssh.parseCertificate(text) {
+        Some(certificate) if isFor(certificate) -> {
+          Trouble.withFiles(() -> Unix.replace(path, Bytes.fromString("${text}\n"), Unix.readable))
+          principals = String.join(certificate.principals, ",")
+          name = match kind {
+            Ssh.Host -> "host",
+            User -> "user"
+          }
+          Log.info(
+            "SSH ${name} certificate ${certificate.id} for ${principals} until ${certificate.validUntil}",
+            []
+          )
+          SshIdentity.dueAt(certificate)
+        },
+        else -> Trouble.trouble("the hub's certificate is not for this key")
+      }
     }
   }
 }
@@ -180,10 +250,13 @@ _place[Log, Go, Fail<Trouble>](String path, Bytes bytes) {
   }
 }
 
-_attempt[Log, r](String complaint, fn[Log, Fail<Trouble>, r]() action) {
+Option<a> _attempt[Log, r](String complaint, a fn[Log, Fail<Trouble>, r]() action) {
   match try(action) {
-    Ok(()) -> (),
-    Err(Trouble(words)) -> Log.warning("${complaint}: ${words}", [])
+    Ok(done) -> Some(done),
+    Err(Trouble(words)) -> {
+      Log.warning("${complaint}: ${words}", [])
+      None
+    }
   }
 }
 

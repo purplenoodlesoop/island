@@ -14,12 +14,10 @@ final networkChanged = Event<IList<String>>();
 final homeDirectoryHeard = Event<SignedDirectory>();
 final homeDirectoryDue = Event<void>();
 final homeDirectoryOutcome = Event<String?>();
-final homeDirectoryStreamless = Event<void>();
 
 final homeDirectory = Store<String?>.accum((ctx) {
   StreamSubscription<SignedDirectory>? listening;
   Timer? liveness;
-  var streamless = false;
   void close() {
     liveness?.cancel();
     unawaited(listening?.cancel());
@@ -30,8 +28,7 @@ final homeDirectory = Store<String?>.accum((ctx) {
     liveness?.cancel();
     // Stream liveness: home's directory stream speaks at least every 20 s,
     // so a minute without a word means home is gone and the stream is opened
-    // again. Against a hub without WatchDirectory the same timer asks
-    // Hub.Directory again, well before the directory it signed ages out.
+    // again.
     liveness = Timer(const Duration(minutes: 1), () => homeDirectoryDue(ctx));
   }
 
@@ -40,7 +37,6 @@ final homeDirectory = Store<String?>.accum((ctx) {
     ..on(active).run((on) {
       if (!on) {
         close();
-        streamless = false;
       }
     })
     ..on(approved).run((yes) {
@@ -49,18 +45,6 @@ final homeDirectory = Store<String?>.accum((ctx) {
       }
     })
     ..on(homeDirectoryOutcome).set((outcome) => outcome)
-    ..on(homeDirectoryStreamless).run((_) {
-      if (!streamless) {
-        streamless = true;
-        note(
-          ctx,
-          "follow",
-          "home does not offer the directory stream: asking for its "
-              "directory instead",
-        );
-        homeDirectoryDue(ctx);
-      }
-    })
     ..on(homeDirectoryDue).restart((_) async* {
       final at = ctx.read(deployment);
       final current = ctx.read(plan);
@@ -87,27 +71,14 @@ final homeDirectory = Store<String?>.accum((ctx) {
         yield (_) => described(error);
         return;
       }
-      if (streamless) {
-        try {
-          homeDirectoryHeard(
-            ctx,
-            await Edge.hubDirectory(at, offered, current.start),
-          );
-          yield (_) => null;
-        } on Object catch (error) {
-          yield (_) => described(error);
-        }
-        return;
-      }
       listening = Edge.watchDirectory(at, offered, current.start).listen(
         (directory) {
           listened();
           homeDirectoryHeard(ctx, directory);
           ctx.fire(homeDirectoryOutcome, null);
         },
-        onError: (Object error) => error is HubStreamless
-            ? homeDirectoryStreamless(ctx)
-            : ctx.fire(homeDirectoryOutcome, described(error)),
+        onError: (Object error) =>
+            ctx.fire(homeDirectoryOutcome, described(error)),
         cancelOnError: true,
       );
     });

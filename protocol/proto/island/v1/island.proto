@@ -143,6 +143,11 @@ service Hub {
   // a holder that has since left the island or changed its name, for sshd's
   // RevokedKeys and ssh's RevokedHostKeys.
   rpc Revoked(RevokedRequest) returns (RevokedResponse);
+
+  // The same list now, again the moment another one counts, and every 20 s so
+  // that a silent stream is a lost one. It ends when the caller is certified no
+  // more, or when no list could be made.
+  rpc WatchRevoked(WatchRevokedRequest) returns (stream WatchRevokedResponse);
 }
 
 enum CertificateKind {
@@ -177,6 +182,12 @@ message RevokedResponse {
   bytes krl = 1;
   string authority = 2;
   repeated string hosts = 3;
+}
+
+message WatchRevokedRequest {}
+
+message WatchRevokedResponse {
+  RevokedResponse revoked = 1;
 }
 
 // Served by a machine that takes part in direct links, on its island address

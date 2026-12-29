@@ -269,7 +269,7 @@ in
           stranded.fail(f"test -e {state}/host-cert.pub")
           stranded.succeed("ssh-keygen -q -t ed25519 -N ''' -f /root/transition && install -d -o alice -m 700 /home/alice/.ssh && install -o alice -m 600 /root/transition.pub /home/alice/.ssh/authorized_keys")
           stranded.succeed("ssh " + " ".join(plain) + " -i /root/transition alice@127.0.0.1 true")
-          stranded.wait_until_succeeds("journalctl -u island-ssh | grep -q 'the hub did not answer'", timeout=60)
+          stranded.wait_until_succeeds("journalctl -u island-ssh | grep -q 'the hub does not tell what is revoked'", timeout=60)
           kept = stranded.succeed(f"sha256sum {state}/revoked.krl")
           stranded.succeed("systemctl restart island-ssh-revocations")
           assert stranded.succeed(f"sha256sum {state}/revoked.krl") == kept
@@ -335,9 +335,9 @@ in
           builder.succeed(f"ssh {carry} true")
           removed = time.monotonic()
           hub.succeed(roster(f"remove --public-key '{member_key}'"))
-          builder.wait_until_succeeds(f"(ssh-keygen -Q -f {state}/revoked.krl /root/carried/id_ed25519-cert.pub || true) | grep -q REVOKED", timeout=30)
+          builder.wait_until_succeeds(f"(ssh-keygen -Q -f {state}/revoked.krl /root/carried/id_ed25519-cert.pub || true) | grep -q REVOKED", timeout=10)
           builder.fail(f"ssh {carry} true")
-          assert time.monotonic() - removed < 30
+          assert time.monotonic() - removed < 15
           builder.succeed("journalctl -u sshd | grep -q 'revoked'")
           builder.succeed(f"ssh-keygen -Q -f {state}/revoked.krl {state}/host-cert.pub | grep -q ok")
           hub.succeed("ssh -n -o ConnectTimeout=10 -o ServerAliveInterval=5 -o BatchMode=yes -o StrictHostKeyChecking=yes builds@10.20.0.2 true")

@@ -17,17 +17,6 @@ final class ChannelTunnel
   static const _events = EventChannel("island/events");
 
   @override
-  Future<bool> pushes() async {
-    try {
-      return await _channel.invokeMethod<bool>("pushes") ?? false;
-    } on MissingPluginException {
-      return false;
-    } on PlatformException {
-      return false;
-    }
-  }
-
-  @override
   Stream<TunnelEvent> events() => _events.receiveBroadcastStream().expand(
     (pushed) => [?TunnelEvent.decoded(pushed)],
   );

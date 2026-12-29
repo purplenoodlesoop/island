@@ -163,7 +163,11 @@ Array<String> goesOn[State<Home>, Go, Async](Int second, Outcome outcome, Others
       },
       Outside.revocationList(wanted) -> {
         _ = _said(False, "revoke ${wanted.serials}", ())
-        Err(NoKey(path = "ca"))
+        Ok(Wire.RevokedResponse(
+          krl = Bytes.fromString("${wanted.serials}"),
+          authority = "",
+          hosts = wanted.hosts
+        ))
       }
     }
   ))
@@ -263,7 +267,7 @@ Wire.Directory contentOf(Wire.SignedDirectory signed) {
 
 /// The interface with these peers.
 Turn looked(Array<Peer> peers) {
-  Step.looked(WireGuard.Device(privateKey = None, listenPort = 51820, peers), None)
+  Step.looked(WireGuard.Device(privateKey = None, listenPort = 51820, peers))
 }
 
 /// A peer that home sees at a public address, last heard this many seconds after the start.

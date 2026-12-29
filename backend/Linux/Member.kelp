@@ -10,6 +10,7 @@ import Lib.InterfaceName (InterfaceName)
 import Lib.Ip (Ip)
 import Lib.Network (Interface)
 import Lib.WireGuard (WireGuard)
+import Linux.Keyed
 import Linux.Sources
 import Std.Log (Log)
 import Std.Time (Clock, Duration)
@@ -19,12 +20,12 @@ Duration settling = Time.milliseconds(300)
 
 /// Follows home until the program is told to stop.
 follow[Go, Async, Fail<Trouble>](Following options) {
-  _really(() -> options.follow(_sources(options.interface)))
+  _really(() -> options.follow(Keyed.whenKeyed, _sources(options.interface)))
 }
 
 /// Takes part in direct links until the program is told to stop.
 machine[Go, Async, Fail<Trouble>](Serving options) {
-  _really(() -> options.machine(_sources(options.interface)))
+  _really(() -> options.machine(Keyed.whenKeyed, _sources(options.interface)))
 }
 
 Array<Source<[Fail<Trouble>]>> _sources(InterfaceName island) {

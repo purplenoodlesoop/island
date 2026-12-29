@@ -1,3 +1,4 @@
+import Island.Interface (KeyedDevice)
 import Island.Member.Beside (Secrets, Turn)
 import Island.Member.Program (Following, Pins, Serving)
 import Island.Member.Step
@@ -5,6 +6,7 @@ import Island.Member.TestIsland
 import Island.NetworkTest
 import Island.TestKeys
 import Island.Trouble (Trouble)
+import Lib.InterfaceName (InterfaceName)
 import Lib.WireGuard (WireGuard)
 import Std.File
 import Std.Log (Log)
@@ -14,9 +16,12 @@ import Std.Time (Clock)
 aMachineThatTheNetworkDoesNotNameTakesNoPart[Test, Go, Async]() {
   Test.assertEqual(
     Err(Trouble(words = "this machine's WireGuard key is not among the network's machines")),
-    withNetwork((path) ->
-      Serving(network = path, interface = TestKeys.island, keep = [], limited = []).machine([still])
-    )
+    withNetwork((path) -> Serving(
+      network = path,
+      interface = TestKeys.island,
+      keep = [],
+      limited = []
+    ).machine(whenKeyed, [still]))
   )
 }
 
@@ -49,8 +54,16 @@ follows[Program.Working](String path) {
       rotateEvery = Time.minutes(2),
       names = None
     ),
+    whenKeyed,
     [still]
   )
+}
+
+KeyedDevice whenKeyed[WireGuard](InterfaceName interface) {
+  match Interface.keyed(interface) {
+    Ok(keyed) -> keyed,
+    Err(reason) -> unreachable(reason)
+  }
 }
 
 // A device whose networks never change.

@@ -220,15 +220,17 @@ privileged port; the hub's agent signs SSH certificates with OpenSSH's
     starts, when netlink reports a local address or route change, and when
     the edge's `WatchPeers` shows the hub's endpoint moved, and signs it
     into the directory when they agree, so the edge never says where the
-    hub is. Its one backstop asks again a minute after an ask that found no
-    agreed answer, saying in the log that the address is still unknown, and
-    otherwise once an hour, logging only an answer that had changed
-    unnoticed;
+    hub is. An ask that found no agreed answer is made again a minute later,
+    and the log says that the address is still unknown. Without one of these
+    reasons nobody is asked;
   - publishes its directory to the edge when its members, roster, public
     address, log drain or a link's state changes, and re-signs it every two
     minutes so it never ages out;
-  - waits at start until its interface has a WireGuard key, looking once a
-    second and saying so once in the log; reopens a
+  - waits at start until its interface has a WireGuard key, and says so once in
+    the log. The kernel announces interfaces and no keys, so it reads the
+    interface again at each netlink change of one; whoever makes the interface
+    sets its key before bringing it up, as wg-quick, systemd-networkd and NixOS
+    do. It reopens a
     `WatchPeers` stream that ended at once only when it handled messages and
     lasted at least 30 seconds, and otherwise when the link to the edge
     handshakes or moves, with a logged 30-second backstop;
@@ -275,11 +277,9 @@ privileged port; the hub's agent signs SSH certificates with OpenSSH's
     a caller opens the stream again, with its new candidates, on every
     network event. `Hub.Directory` stays for the command line and for apps
     that predate the stream;
-  - reads the log drain's public key files with every look at WireGuard,
-    since the drain announces nothing when it writes them, and acts only when
-    they changed;
-  - signs its own name, when the host gives it one
-    (`services.island.agent.name`), into every directory;
+  - reads the log drain's public keys once, when it starts. The drain's unit
+    makes them before it runs (`island-agent drain-keys`) and the agent's
+    starts after it, so they are always there, and they never change;
   - signs the log drain (`services.island.agent.drain`), its address and its
     X25519 and ML-KEM keys, into every directory, the one the edge relays
     included, so a device that cannot reach home still learns where its logs
@@ -728,8 +728,7 @@ program with nothing but the library holds 223 KiB of heap, with today's Go 202,
     again on every network event, and when home's link comes back. Each
     directory it pushes is taken at once. The stream speaks every 20 s, so a
     minute without a word opens it again. Against a hub that does not offer
-    the stream (an older server) the app asks `Hub.Directory` instead, on
-    the same events and once a minute.
+    the stream (one before 0.3) the app says so and waits for one that does.
 - **On events.** The app acts when something happens, never on a clock but
   the ones `docs/reactive.md` keeps: the two-minute rotation and pairing,
   the directory stream's liveness, the retry ladder of a failed pairing
@@ -754,27 +753,21 @@ program with nothing but the library holds 223 KiB of heap, with today's Go 202,
     `island/events` channel (`TunnelEvent`): its state (`state`), a
     peer's latest handshake whenever it changes and when it passes 180
     seconds (`link`, the public key and the handshake in Unix
-    milliseconds), a wake (`wake`) and each log line it writes (`log`); it
-    answers `pushes` with true once it does. Until a platform's tunnel
-    pushes, the app itself is that tunnel's one WireGuard sampler and reads
-    it every five seconds: the system's state always, so a tunnel brought up
-    while island is off is noticed and taken down, and while island is on
-    its handshakes and running configuration too, passing on only what
-    changed. It stops once the platform answers that it pushes, and runs
-    again only when that platform's push connection ends; nothing else in
-    the app reads the tunnel on a timer.
+    milliseconds), a wake (`wake`) and each log line it writes (`log`). A
+    tunnel that the system brings up while island is off is noticed that way
+    too, and taken down. The app reads the state, the handshakes and the
+    running configuration itself only once, when it begins to listen or to
+    follow, and never on a timer.
     On Linux the app reads these from the helper's `watch` connection on
-    `/run/island/tunnel.sock`: `pushes` is true when a `watch` call answers
-    `watching` (that connection is then closed), and false when it answers
-    an error (an older helper) or the helper is missing. The events are the
+    `/run/island/tunnel.sock`. The events are the
     frames after the `watching` reply, each decoded as a `TunnelEvent`; the
     helper sends a link's handshake in Unix seconds and the app turns it
     into milliseconds (0 stays 0); an unknown frame is skipped. Cancelling
     closes the connection. When the connection ends or fails (the helper
-    restarted), the app goes back to reading the tunnel every five seconds
-    and asks `pushes` again with each read until it answers true, then
-    watches again; the helper sends the state and every link at once on a
-    new watch, so nothing is missed.
+    restarted), the app connects again after five seconds, and after twice as
+    long each further time that it hears nothing, up to a minute; the helper
+    sends the state and every link at once on a new watch, so nothing is
+    missed.
     On macOS the plugin pushes: the tunnel's state from
     `NEVPNStatusDidChange`, the Mac's wake from
     `NSWorkspace.didWakeNotification`, and what the extension sees through
@@ -784,14 +777,15 @@ program with nothing but the library holds 223 KiB of heap, with today's Go 202,
     a new one answering the old empty. A held request counts as the app speaking until
     it is answered, across a sleep too, so a Mac waking after a long sleep
     keeps its neighbours. When the running extension does not answer that
-    request (one started before an update), the plugin itself reads its
-    handshakes every five seconds, passing on only what changed, and asks for
-    its pushes again with each read until it answers. The extension's one sampler reads its handshakes every five
+    request (it went away, or is one from before the app was updated), the
+    plugin says so in the log and asks again after two seconds, then after
+    twice as long each time up to a minute, and at once when the tunnel's
+    state changes. The extension's one sampler reads its handshakes every five
     seconds and pushes only what changed; its log file is watched with a
     dispatch source and each new line is pushed. Nothing on macOS waits on a
     timer for the tunnel's state: a start or a stop waits for the system's
     state push, with a logged backstop of 10 s and 5 s.
-    On Android the plugin pushes, and answers `pushes` with true: the
+    On Android the plugin pushes the
     tunnel's state from `GoBackend`'s state callback, which runs on every
     start and stop and when the system revokes or destroys the VPN service;
     each link from the plugin's one WireGuard sampler, which reads
@@ -950,10 +944,15 @@ program with nothing but the library holds 223 KiB of heap, with today's Go 202,
 ### Machines (`services.island.ssh`, `island ssh run`)
 
 `island ssh run` runs as root on every machine that takes part, the hub
-included, dials the hub from a privileged source port, and every ten
-seconds:
+included, dials the hub from a privileged source port and holds its stream
+`Hub.WatchRevoked`, on which the hub tells the list the moment that another
+one counts. When the stream breaks it is opened again after two seconds, and
+after twice as long each further time, up to 15 seconds. The program does its
+work at each list that says something new, at the first one of each stream,
+and when one of its certificates is due; what failed is tried again after two
+seconds and then ever longer, up to an hour. It
 
-- reads `Hub.Revoked` and keeps, in `/var/lib/island-ssh`, the KRL
+- keeps, in `/var/lib/island-ssh`, the KRL
   (`revoked.krl`), the authority (`authority.pub`), a known-hosts file
   with the island's `@cert-authority` line (`known_hosts`) and an ssh
   client configuration (`ssh_config`), each replaced only when it
@@ -1026,7 +1025,8 @@ system's `ssh-keygen`, so the private key never passes through the app.
 While island is on and the device approved, it reads `Hub.Revoked` and
 renews the certificate as above whenever the roster changes (which is what
 revokes), on approval, when the tunnel starts, on a wake and on a network
-change, with one backstop six hours after the last time, and keeps
+change. Between those only the certificate itself comes due, at half its
+life, and an attempt that failed is made again after an hour. It keeps
 `~/.ssh/island/config`: for the island's hosts (`Match host`), the key, the
 certificate, `~/.ssh/known_hosts` with the island's `@cert-authority`
 file beside it, and the KRL as `RevokedHostKeys`; then, for each machine
@@ -1064,7 +1064,7 @@ exit code, within thirty seconds or not at all:
    once, and leaves a configuration that is a link alone.
 
 It does this when the app opens, on the same events as the Mac and with
-the same six-hour backstop while island is on,
+the same two waits while island is on,
 from the follow service that keeps the tunnel, with no prompt. The hub
 answers only through the tunnel, so a scheduler waking the app while
 island is off would have nothing to reach; the follow service runs exactly

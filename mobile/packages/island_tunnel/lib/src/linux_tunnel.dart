@@ -322,15 +322,6 @@ final class IslandTunnelLinux
 
   // The helper's `watch` call: true once it answers `watching`, false on an
   // error reply (an older helper) or when the helper is missing.
-  @override
-  Future<bool> pushes() async {
-    try {
-      return (await _call("watch"))["reply"] == "watching";
-    } on PlatformException {
-      return false;
-    }
-  }
-
   // The frames after the `watching` reply, each one TunnelEvent; the helper
   // replays the state and every link at once. The stream ends when the helper
   // closes the connection, and cancelling it closes the connection.

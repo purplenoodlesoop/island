@@ -6,21 +6,30 @@
   parts,
   pkgs,
   lib,
+  inputs,
   ...
 }:
 let
+  updates = import ./updates.nix { inherit pkgs inputs; };
   given = name: other: if builtins.getEnv name != "" then builtins.getEnv name else other;
   id = given "ISLAND_APP_ID" "org.purplenoodlesoop.island";
   name = given "ISLAND_APP_NAME" "island";
   deployment = given "ISLAND_DEPLOYMENT" null;
+  unlessOwn = value: if builtins.getEnv "ISLAND_APP_ID" != "" then "" else value;
+  feed = given "ISLAND_UPDATES" (unlessOwn updates.feed);
+  key = given "ISLAND_UPDATE_KEY" (unlessOwn updates.key);
 in
 {
   app = flutter {
     src = ../mobile;
     targets = [ "android" ];
     messages = parts.contract;
-    defines.ISLAND_APP_NAME = name;
+    defines = {
+      ISLAND_APP_NAME = name;
+      ISLAND_UPDATES = feed;
+    };
     files = {
+      "packages/molt" = updates.molt;
       "android/app/src/main/jniLibs" = pkgs.callPackage ./libwg-go.nix {
         inherit (flutter) ndk;
         packageName = id;
@@ -29,6 +38,7 @@ in
       "android/identity.properties" = pkgs.writeText "identity.properties" ''
         id=${id}
         name=${name}
+        updateKey=${key}
       '';
     }
     // lib.optionalAttrs (deployment != null) { "assets/deployment.json" = /. + deployment; };
@@ -49,7 +59,7 @@ in
       else
         echo "No mobile/assets/deployment.json: building the public app, which joins from an invitation." >&2
       fi
-      if [ -n "''${ISLAND_APP_ID:-}''${ISLAND_APP_NAME:-}" ]; then
+      if [ -n "''${ISLAND_APP_ID:-}''${ISLAND_APP_NAME:-}''${ISLAND_UPDATES:-}''${ISLAND_UPDATE_KEY:-}" ]; then
         impure=(--impure)
       fi
       built=$(nix build "''${impure[@]}" --no-link --print-out-paths .#packages.x86_64-linux.app-apk)

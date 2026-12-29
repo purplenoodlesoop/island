@@ -10,8 +10,8 @@ island is young. Expect rough edges and breaking changes. Not there yet:
 
 - an iPhone app;
 - a Linux app for anything but x86_64. The `island` command runs on aarch64 too;
-- app stores. The signed Android app is attached to each release. The Mac app you
-  build and sign yourself;
+- app stores. The signed apps for Android and the Mac are attached to each release,
+  and update themselves from there;
 - names in the apps while home is silent;
 - a way to a fixed machine at home while home itself is down, except from the same
   local network;

@@ -7,7 +7,9 @@ import "package:island/island/model/held.dart";
 import "package:island/island/store/following.dart";
 import "package:island/island/widget/home_screen.dart";
 import "package:island/join/widget/join_screen.dart";
+import "package:island/update/store/updating.dart";
 import "package:material_ui/material_ui.dart";
+import "package:molt/molt.dart";
 
 class IslandApp extends StatefulWidget {
   const IslandApp({super.key});
@@ -17,7 +19,7 @@ class IslandApp extends StatefulWidget {
 }
 
 class _IslandAppState extends State<IslandApp> {
-  final _scope = Scope();
+  final _scope = Scope(overrides: updatesAt.isEmpty ? {} : updates);
   late final AppLifecycleListener _lifecycle;
 
   @override
@@ -25,6 +27,11 @@ class _IslandAppState extends State<IslandApp> {
     super.initState();
     _scope.read(following);
     followStarted(_scope);
+    if (updatesAt.isNotEmpty) {
+      _scope
+        ..read(tapped)
+        ..read(update);
+    }
     _lifecycle = AppLifecycleListener(onResume: () => statusAsked(_scope));
   }
 

@@ -66,6 +66,8 @@ package() {
   ln -s /Applications "$work/disk/Applications"
   rm -f "$out"
   /usr/bin/hdiutil create -volname "$name" -srcfolder "$work/disk" -fs HFS+ -format UDZO -ov "$out" >/dev/null
+  rm -f "${out%.dmg}.zip"
+  /usr/bin/ditto -c -k --keepParent "$app" "${out%.dmg}.zip"
   printf '%s\n' "$out"
 }
 

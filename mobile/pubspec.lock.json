@@ -723,6 +723,15 @@
       "source": "hosted",
       "version": "7.5.0"
     },
+    "molt": {
+      "dependency": "direct main",
+      "description": {
+        "path": "packages/molt",
+        "relative": true
+      },
+      "source": "path",
+      "version": "0.1.0"
+    },
     "objective_c": {
       "dependency": "transitive",
       "description": {

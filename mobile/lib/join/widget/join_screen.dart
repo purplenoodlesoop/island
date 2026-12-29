@@ -12,6 +12,7 @@ import "package:island/join/model/joining.dart";
 import "package:island/join/store/fields.dart";
 import "package:island/join/store/joining.dart";
 import "package:island/join/widget/scan_screen.dart";
+import "package:island/update/widget/update_notice.dart";
 import "package:material_ui/material_ui.dart";
 
 class JoinScreen extends StatelessWidget {
@@ -34,6 +35,7 @@ class JoinScreen extends StatelessWidget {
               ],
             ),
           ),
+          const UpdateNotice(),
           const Spacer(),
           Text("Join your island", style: text.headlineLarge),
           const SizedBox(height: 10),

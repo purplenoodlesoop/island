@@ -4,3 +4,4 @@ _kelp/
 .direnv/
 mobile/lib/gen/
 mobile/assets/deployment.json
+mobile/packages/molt/

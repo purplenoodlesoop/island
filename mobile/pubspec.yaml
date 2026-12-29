@@ -25,6 +25,8 @@ dependencies:
   island_tunnel:
     path: packages/island_tunnel
   mobile_scanner: ^7.1.0
+  molt:
+    path: packages/molt
   protobuf: ^6.1.0
   qr_flutter: ^4.1.0
   url_launcher: ^6.3.2

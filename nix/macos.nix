@@ -3,9 +3,12 @@
   flutter,
   parts,
   pkgs,
+  inputs,
+  system,
   ...
 }:
 let
+  updates = import ./updates.nix { inherit pkgs inputs; };
   xcodebuild = "/usr/bin/xcodebuild";
   tools = [
     flutter.sdk
@@ -27,14 +30,20 @@ let
       exit 1
     fi
     export ISLAND_DEVELOPMENT_TEAM
+    if [ -z "''${ISLAND_APP_ID:-}" ]; then
+      ISLAND_UPDATES=''${ISLAND_UPDATES:-${updates.feed}}
+      ISLAND_UPDATE_KEY=''${ISLAND_UPDATE_KEY:-${updates.key}}
+    fi
     FLUTTER_ROOT=$(flutter-root)
     export FLUTTER_ROOT
     lay-app
 
     cd mobile
     flutter build macos --config-only --release --build-number="$(date +%s)" \
-      --dart-define=ISLAND_APP_NAME="''${ISLAND_APP_NAME:-island}"
+      --dart-define=ISLAND_APP_NAME="''${ISLAND_APP_NAME:-island}" \
+      --dart-define=ISLAND_UPDATES="''${ISLAND_UPDATES:-}"
     printf '%s\n' "ISLAND_APP_ID = ''${ISLAND_APP_ID:-org.purplenoodlesoop.island}" "ISLAND_APP_NAME = ''${ISLAND_APP_NAME:-island}" \
+      "ISLAND_UPDATE_KEY = ''${ISLAND_UPDATE_KEY:-}" \
       > macos/Flutter/ephemeral/Identity.xcconfig
     products="$PWD/build/macos/Build/Products/Release"
     rm -rf "$products"/*.app
@@ -75,7 +84,7 @@ in
   };
 
   macos-release = task {
-    about = "Build island-macos.dmg for anyone: Developer ID signed with the hardened runtime, notarized and stapled";
+    about = "Build island-macos.dmg for anyone, and island-macos.zip for the app's own updates: Developer ID signed with the hardened runtime, notarized and stapled";
     on = "darwin";
     inherit tools;
     run = ''
@@ -97,6 +106,23 @@ in
         -quiet \
         COMPILER_INDEX_STORE_ENABLE=NO
       bash ${./macos-release.sh} "$archive" "$PWD/build/macos/release" "$PWD/build/macos/island-macos.dmg"
+    '';
+  };
+
+  publish-update = task {
+    about = "Sign the newest release's APK, and the Mac app that macos-release made, as updates of the app, and put them onto that release; with a folder, into that instead";
+    on = "darwin";
+    tools = [
+      inputs.molt.packages.${system}.molt
+      pkgs.aapt
+      pkgs.bash
+      pkgs.coreutils
+      pkgs.gh
+      pkgs.gnugrep
+      pkgs.gnused
+    ];
+    run = ''
+      exec bash ${./publish-update.sh} "$@"
     '';
   };
 }

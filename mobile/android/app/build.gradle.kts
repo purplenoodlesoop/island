@@ -24,6 +24,7 @@ android {
     defaultConfig {
         applicationId = identity.getProperty("id", "org.purplenoodlesoop.island")
         manifestPlaceholders["appName"] = identity.getProperty("name", "island")
+        manifestPlaceholders["updateKey"] = identity.getProperty("updateKey", "")
         minSdk = 26
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

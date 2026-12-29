@@ -927,6 +927,19 @@ program with nothing but the library holds 223 KiB of heap, with today's Go 202,
     scanner is the plugin's own: GStreamer from `v4l2src` into zbar, with a
     live preview drawn as a Flutter texture.
   - No store for any of them.
+- **Updates** come through molt, on Android and the Mac. What the app pins and what
+  a hostile server can do about it is in molt's README; an island's edge has no part
+  in it. On Android a tap installs the update. On the Mac it installs by itself once
+  nobody has touched the Mac for ten minutes, or at once after a tap on "Relaunch to
+  update". The app's successor also replaces the network extension, which ends the
+  tunnel for a moment, so neither happens while the connection moves: while it is
+  turned on or off, while the tunnel or the extension starts, or within two minutes
+  (after a tap ten seconds) of a change of the network, a wake, or a change of where
+  home and the neighbours are reached. A connection that has been down unchanged for
+  as long does not hold an update back, since the update may be what mends it. This
+  is asked before the download and again before the app is replaced. The new app
+  finds the switch as it was: when it was on, it asks macOS to activate its own
+  extension in the place of the old one, as at every start, and starts the tunnel.
 
 ## SSH on machines and devices
 

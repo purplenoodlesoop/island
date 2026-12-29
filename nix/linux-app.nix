@@ -4,6 +4,7 @@
   parts,
   lib,
   pkgs,
+  inputs,
   ...
 }:
 let
@@ -18,7 +19,7 @@ let
   appName = if givenName != "" then givenName else "island";
   defines = pkgs.writeText "island-defines.json" (builtins.toJSON { ISLAND_APP_NAME = appName; });
 
-  source = toSource {
+  tree = toSource {
     root = ../mobile;
     fileset = unions [
       ../mobile/pubspec.yaml
@@ -33,6 +34,13 @@ let
       ../mobile/packages/island_tunnel/linux
     ];
   };
+
+  # The app does not update itself on Linux, but its code names the package that does so elsewhere.
+  source = pkgs.runCommandLocal "island-linux-source" { } ''
+    cp -r ${tree} "$out"
+    chmod -R u+w "$out"
+    cp -r ${(import ./updates.nix { inherit pkgs inputs; }).molt} "$out/packages/molt"
+  '';
 
   app = pkgs.flutter.buildFlutterApplication {
     pname = "island";

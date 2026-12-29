@@ -42,6 +42,9 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <meta-data
+            android:name="molt.key"
+            android:value="${updateKey}" />
     </application>
     <queries>
         <intent>

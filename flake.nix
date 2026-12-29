@@ -9,7 +9,15 @@
     ];
   };
 
-  inputs.core-flake.url = "github:purplenoodlesoop/core-flake";
+  inputs = {
+    core-flake.url = "github:purplenoodlesoop/core-flake";
+    # How the app updates itself, and the program that signs its updates.
+    molt = {
+      url = "github:purplenoodlesoop/molt";
+      inputs.core-flake.follows = "core-flake";
+      inputs.nixpkgs.follows = "core-flake/nixpkgs";
+    };
+  };
 
   outputs =
     inputs:

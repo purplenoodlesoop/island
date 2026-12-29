@@ -39,7 +39,7 @@ jobs:
       parts: >-
         ["rest", "release-1", "release-2", "release-3", "release-4", "release-5", "release-6",
         "release-7", "release-8", "island-vm", "island-changes-vm", "island-lan-direct-vm", "island-lan-dialled-vm",
-        "island-lan-machine-vm", "island-nat-direct-vm", "island-tunneld-vm", "island-ssh-vm",
+        "island-lan-machine-vm", "island-nat-direct-vm", "island-standby-vm", "island-tunneld-vm", "island-ssh-vm",
         "island-drain-vm", "island-bundle-vm"]
 
   bundles:

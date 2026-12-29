@@ -2,7 +2,7 @@
 /// that it names.
 
 import Island.Approval (Trust)
-import Island.Coordinator.Edge (Settings)
+import Island.Coordinator.Edge (Ports, Settings)
 import Island.Digest (RosterDigest)
 import Island.LockKey (LockKey)
 import Island.OwnTunnel (OwnTunnel)
@@ -71,7 +71,8 @@ type Written(
   Option<RosterDigest> rosterDigest,
   Option<OwnTunnel> tunnel,
   Option<String> network,
-  Option<Map<String, Ip>> limited
+  Option<Map<String, Ip>> limited,
+  Option<Ports> standby
 )
 
 type WrittenMachine(Ip address, PublicKey publicKey)
@@ -130,7 +131,8 @@ Settings _settings[Go, Fail<ConfigError>](Written written) {
     prefix = written.prefix,
     dns = written.dns,
     trust = Trust(policy, genesis = written.lockKeys, pinned = written.rosterDigest),
-    limited = written.limited.getOr(Empty.empty())
+    limited = written.limited.getOr(Empty.empty()),
+    standby = written.standby
   )
 }
 

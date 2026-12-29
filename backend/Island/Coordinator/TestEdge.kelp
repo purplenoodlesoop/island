@@ -3,7 +3,7 @@
 import Island.Approval (SignedRoster, Trust)
 import Island.Calls (Delivery, Origin, Ticket, Told)
 import Island.Code
-import Island.Coordinator.Edge (Deployment, Edge, Enrolled, Secrets, Settings)
+import Island.Coordinator.Edge (Deployment, Edge, Enrolled, Ports, Secrets, Settings)
 import Island.Coordinator.Served (EdgeMethod)
 import Island.Coordinator.Step (News)
 import Island.EdgeLink
@@ -44,7 +44,8 @@ Settings settings[Go]() {
     prefix = 24,
     dns = "10.20.0.1",
     trust,
-    limited = Map.fromArray([("guest", TestKeys.ip(18))])
+    limited = Map.fromArray([("guest", TestKeys.ip(18))]),
+    standby = Some(Ports(first = 7500, last = 7505))
   )
 }
 

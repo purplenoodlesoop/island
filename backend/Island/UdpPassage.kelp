@@ -1,0 +1,98 @@
+/// Carries datagrams between two parties that cannot reach each other, over Go's `net`. Each sends to
+/// a port of its own here, and gets what the other sent from that same port.
+
+import Lib.Ip (Ip)
+import Std.Array
+import Std.Bytes
+import Std.Go
+import Std.Int
+import Std.Map (Map)
+import Std.Task
+import go "bytes" as GoBytes
+import go "context" as Context
+import go "net" as Net
+import go "net/netip" as Netip
+
+type Passage(Gate one, Gate other)
+
+/// One party: the port it sends to, and the address it sends from. Whatever comes from another
+/// address is dropped.
+type Gate(UInt16 port, Ip from)
+
+/// A port is taken, or may not be used.
+type PassageError(String message)
+
+/// Carries until the task is cancelled. Nothing is said back to anybody, and a datagram for a party
+/// that has not sent one yet is dropped.
+carry[Go, Async, Fail<PassageError>](Passage passage) {
+  mapError(
+    (error) -> PassageError(message = error.errorMessage()),
+    () -> _listening(passage.one, (one) -> _listening(passage.other, (other) -> {
+      // Where the party of each port last sent from: a router may move it to another port of its own.
+      Map<UInt16, Netip.AddrPort> nowhere = Empty.empty()
+      _ = runState(nowhere, () -> Task.scope(() -> {
+        Task.start(() -> _forward(passage.one, one, passage.other, other))
+        Task.start(() -> _forward(passage.other, other, passage.one, one))
+      }))
+    }))
+  )
+}
+
+// What comes in at a gate goes out at the other one, so that its party sees one address only.
+_forward[Go, Async, State<Map<UInt16, Netip.AddrPort>>, Fail<Go.Error>](
+  Gate from,
+  Go.Ptr<Net.UDPConn> socket,
+  Gate to,
+  Go.Ptr<Net.UDPConn> out
+) {
+  known = Netip.ParseAddr(from.from.format())
+  buffer = Go.fromBytes(_room)
+  _always(() -> {
+    (size, sender) = _received(socket, buffer)
+    if sender.Addr().Unmap().Compare(known) == 0 {
+      State.update((places) -> places.insert(from.port, sender))
+      State.get()
+        .get(to.port)
+        .forEach((there) -> {
+          // The other party's network may refuse one datagram and take the next.
+          _ = try(() -> out.WriteToUDPAddrPort(GoBytes.NewBuffer(buffer).Next(size), there))
+        })
+    }
+  })
+}
+
+// Waits for a datagram. A cancelled task closes the socket, which ends the wait.
+(Int, Netip.AddrPort) _received[Go, Async, Fail<Go.Error>](
+  Go.Ptr<Net.UDPConn> socket,
+  Go.Bytes buffer
+) {
+  using(
+    () -> Context.AfterFunc(() -> { _ = try(() -> socket.Close()) }),
+    (stop) -> { _ = stop() },
+    (stop) -> match try(() -> socket.ReadFromUDPAddrPort(buffer)) {
+      Ok(received) -> received,
+      Err(error) -> if stop() { fail(error) } else { Task.forever() }
+    }
+  )
+}
+
+_always[Async, r](fn[r]() action) {
+  action()
+  _always(action)
+}
+
+a _listening[Go, Async, Fail<Go.Error>, r](
+  Gate gate,
+  a fn[Fail<Go.Error>, r](Go.Ptr<Net.UDPConn>) action
+) {
+  address = Go.ptr(Net.UDPAddr(Port = Int.fromUInt16(gate.port)))
+  using(
+    () -> Net.ListenUDP("udp", address),
+    // One that is closed already says so.
+    (socket) -> { _ = try(() -> socket.Close()) },
+    action
+  )
+}
+
+// No datagram is longer.
+Bytes.Bytes _room = Bytes.fromArray(Array.repeat(0, 65535))

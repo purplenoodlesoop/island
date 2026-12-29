@@ -1,0 +1,125 @@
+/// The edge in place of a home that died: a passage for each pair of members, through which they send
+/// each other the packets of their own WireGuard. The edge carries them sealed and has no key.
+///
+/// The edge stands by only while it does not hear home itself. Every member decides for itself, by its
+/// own link to home, whether it uses a passage.
+
+import Island.Coordinator.Edge (Edge)
+import Island.Links
+import Island.Wire
+import Lib.Ip (Ip)
+import Island.UdpPassage (Gate, Passage)
+import Lib.WireGuard (Peer)
+import Lib.X25519 (PublicKey)
+import Std.Array
+import Std.Int
+import Std.Log (Log)
+import Std.Map (Map)
+import Std.Set
+import Std.Time (Duration, Instant)
+import Std.UInt16
+
+/// The passages stay open so long after home is back, so that every member hears home before its
+/// passage is gone.
+Duration grace = Time.minutes(3)
+
+/// Notes whether home is there, and opens and closes passages with it.
+look[State<Edge>, Log](Array<Peer> peers, Instant now) {
+  edge = State.get()
+  home = peers.find((peer) -> peer.publicKey == edge.settings.hubKey)
+  isHomeThere = Links.isFresh(home.flatMap((peer) -> peer.handshake), now)
+  homeSince = if isHomeThere { Some(edge.homeSince.getOr(now)) } else { None }
+  passages = match (edge.settings.standby, homeSince) {
+    (None, _) -> Empty.empty(),
+    (Some(_), Some(since)) if since.add(grace) <= now -> Empty.empty(),
+    // Nobody new uses the edge once home is there.
+    (Some(_), Some(_)) -> edge.passages,
+    (Some(ports), None) -> _between(_present(edge, peers, now), edge.passages, ports.all())
+  }
+  if passages.isEmpty() != edge.passages.isEmpty() {
+    Log.info(
+      if passages.isEmpty() {
+        "the edge stands down"
+      } else {
+        "home is silent: the edge carries sealed packets between members"
+      },
+      []
+    )
+  }
+  State.update((current) -> Edge(...current, homeSince, passages))
+}
+
+/// The member's way to each of the others.
+Array<Wire.Door> doorsFor(Edge edge, PublicKey member) {
+  edge.passages
+    .toArray()
+    .filterMap((((one, other), passage)) ->
+      if one == member {
+        Some(_door(other, passage.one))
+      } else if other == member {
+        Some(_door(one, passage.other))
+      } else {
+        None
+      }
+    )
+}
+
+// ---------------------------------------------------------------------------
+
+// The members that the edge hears now, and from where. A limited one has a pair with home alone.
+Array<(PublicKey, Ip)> _present(Edge edge, Array<Peer> peers, Instant now) {
+  limited = edge.limitedKeys()
+  peers.filterMap((peer) -> {
+    isPresent =
+      edge.enrolled.contains(peer.publicKey) &&
+      edge.isMember(peer.publicKey) &&
+      !limited.contains(peer.publicKey) &&
+      Links.isFresh(peer.handshake, now)
+    peer.endpoint.flatMap((endpoint) ->
+      if isPresent { Some((peer.publicKey, endpoint.ip)) } else { None }
+    )
+  })
+}
+
+// A passage of before stays while both send from where they did. Another one never takes a port that
+// was in use a moment ago.
+Map<(PublicKey, PublicKey), Passage> _between(
+  Array<(PublicKey, Ip)> present,
+  Map<(PublicKey, PublicKey), Passage> before,
+  Array<UInt16> ports
+) {
+  taken = Set.fromArray(before.values().flatMap((Passage(one, other)) -> [one.port, other.port]))
+  sorted = present.sort(((member, _)) -> member.format())
+  pairs = sorted
+    .indexed()
+    .flatMap(((index, one)) ->
+      sorted.slice(index + 1, sorted.length()).map((other) -> (one, other))
+    )
+  (passages, _) = pairs.fold(
+    (Empty.empty(), ports.filter((port) -> !taken.contains(port))),
+    ((made, free), ((one, oneIp), (other, otherIp))) -> {
+      old = before.get((one, other))
+      match (old, free) {
+        (Some(passage), _) if passage.one.from == oneIp && passage.other.from == otherIp ->
+          (made.insert((one, other), passage), free),
+        (_, [first, second, ...rest]) -> (
+          made.insert(
+            (one, other),
+            Passage(
+              one = Gate(port = first, from = oneIp),
+              other = Gate(port = second, from = otherIp)
+            )
+          ),
+          rest
+        ),
+        // More pairs than ports: these two wait for home.
+        else -> (made, free)
+      }
+    }
+  )
+  passages
+}
+
+Wire.Door _door(PublicKey other, Gate gate) {
+  Wire.Door(publicKey = other.format(), port = Num.fromInt(Int.fromUInt16(gate.port)))
+}

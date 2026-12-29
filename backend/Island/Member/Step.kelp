@@ -91,6 +91,8 @@ Turn looked(Array<Peer> peers) {
     before = State.get()
     (transitions, links) = before.links.read(now, peers.map(Links.readingOf))
     State.update((node) -> Node(...node, peers, looked = now, links))
+    homeHeard = State.get().handshakeWith(before.settings.hub.publicKey).getOr(before.homeHeard)
+    State.update((node) -> Node(...node, homeHeard = before.homeHeard.max(homeHeard)))
     Neighbours.look(now)
     isLate = now > before.looked.add(nap) || now < before.looked
     hasSlept = isLate && (now < before.began || now >= before.began.add(sameWake))

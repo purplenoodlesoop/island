@@ -3,6 +3,7 @@
 ///
 /// A neighbour's address is reached straight only after a handshake with it, and through home again
 /// when that is three minutes old, or as soon as home says that the neighbour moved or started again.
+/// While home is silent, a neighbour that is not reached straight is looked for behind the edge.
 
 import Island.Directory (Directory)
 import Island.Ladder (Trial)
@@ -16,7 +17,7 @@ import Island.Member.Rosters
 import Island.Pair (Answer, Offer)
 import Island.PairMessage
 import Island.Wire
-import Lib.Ip (Ip)
+import Lib.Ip (Endpoint, Ip)
 import Lib.Key (Key)
 import Lib.MlKem (Encapsulated)
 import Lib.Rpc
@@ -37,7 +38,14 @@ Bool isDirect(Node node, Neighbour one) {
   handshake = node.handshakeWith(one.publicKey)
   one.keys != None &&
     Links.isFresh(handshake, node.looked) &&
-    (one.left == None || handshake > one.left)
+    (one.left == None || handshake > one.left) &&
+    (!isThroughEdge(node, one) || _endpointOf(node, one) == _door(node, one.publicKey))
+}
+
+/// Whether the link to the neighbour leads through the edge.
+Bool isThroughEdge(Node node, Neighbour one) {
+  ip = _endpointOf(node, one).map((endpoint) -> endpoint.ip)
+  ip != None && ip == node.edgeIp()
 }
 
 /// Brings the neighbours in line with all that is known now: who they are, where to look for those
@@ -67,7 +75,13 @@ tell[Log](Node before, Node after) {
     old = before.neighbours.get(one.publicKey)
     wasDirect = old.any((known) -> isDirect(before, known))
     if isDirect(after, one) != wasDirect {
-      way = if wasDirect { "through the hub" } else { "direct" }
+      way = if wasDirect {
+        "through the hub"
+      } else if isThroughEdge(after, one) {
+        "through the edge, sealed,"
+      } else {
+        "direct"
+      }
       Log.info("${way} to ${one.address}", [])
     }
     last = old.map((known) -> (known.starts, known.trial.map(Ladder.target)))
@@ -205,10 +219,28 @@ Option<Trial> _trial(Node node, Neighbour one, Instant now) {
   listing = node.listings.get(one.publicKey)
   seen = listing.map((known) -> known.seen)
   reported = listing.map((known) -> known.candidates).getOr([])
-  Ladder.to(node.addresses.getOr([]), seen, reported).map((ladder) -> match one.trial {
+  own = node.addresses.getOr([])
+  found = match _door(node, one.publicKey) {
+    Some(endpoint) -> Some(Ladder.past(own, reported, endpoint)),
+    None -> Ladder.to(own, seen, reported)
+  }
+  found.map((ladder) -> match one.trial {
     Some(trial) -> trial.climb(ladder, now),
     None -> ladder.start(now)
   })
+}
+
+Option<Endpoint> _endpointOf(Node node, Neighbour one) {
+  peer = node.peers.find((other) -> other.publicKey == one.publicKey)
+  peer.flatMap((other) -> other.endpoint)
+}
+
+// The way through the edge, `None` as long as home is heard, whatever the edge says.
+Option<Endpoint> _door(Node node, PublicKey publicKey) {
+  match (node.edgeIp(), node.doors.get(publicKey)) {
+    (Some(ip), Some(port)) if node.isHomeSilent() -> Some(Endpoint(ip, port)),
+    else -> None
+  }
 }
 
 // One end of a pair makes the offers: the one whose key comes first as text, and always the member

@@ -41,6 +41,15 @@ Option<Ladder> to(Array<Ip> own, Option<Endpoint> seen, Array<Endpoint> reported
   }
 }
 
+/// The ladder while home is silent and the edge has a door to the neighbour: what is on this network,
+/// and then the door. Both ends rest there, so that they meet.
+Ladder past(Array<Ip> own, Array<Endpoint> reported, Endpoint door) {
+  close = reported.filter((candidate) ->
+    !own.contains(candidate.ip) && own.any((ip) -> Candidates.isNear(ip, candidate.ip))
+  )
+  Ladder(rungs = Set.fromArray(close ++ [door]).toArray(), rest = door)
+}
+
 Trial start(Ladder ladder, Instant now) {
   Trial(ladder, left = ladder.rungs, since = now)
 }

@@ -10,6 +10,7 @@ import Island.Commands.Operator (Operator)
 import Island.Commands.ServerOptions (PeerOption)
 import Island.Commands.SigningTest
 import Island.Coordinator.Config as EdgeConfig
+import Island.Coordinator.Edge (Ports)
 import Island.Destination
 import Island.Home.Config as HomeConfig
 import Island.LockKey
@@ -32,7 +33,8 @@ theCoordinatorReadsWhatWasInstalled[Test, Go]() {
     edgeOptions ++
     ["--pool-last", "10.20.0.20", "--no-tls", "--lock-key", "${folder}/lock"] ++
     ["--tunnel-address", "10.20.0.3/24", "--private-key-file", keyFile] ++
-    ["--peer", "key=${key(1)},allowed=10.20.0.1/32,psk=/etc/island/link.psk"]
+    ["--peer", "key=${key(1)},allowed=10.20.0.1/32,psk=/etc/island/link.psk"] ++
+    ["--standby", "7500-7699"]
   (written, said) = answered([], () -> match read(EdgeCommands.commandLine, options) {
     EdgeCommands.Install(installing) -> installing.configuration(),
     else -> unreachable("the command is install")
@@ -40,6 +42,7 @@ theCoordinatorReadsWhatWasInstalled[Test, Go]() {
   EdgeConfig.Written again = decoded(Json.encode(written))
   Test.assert(again == written)
   Test.assertEqual([lock], again.lockKeys)
+  Test.assertEqual(Some(Ports(first = 7500, last = 7699)), again.standby)
   Test.assertEqual((None, None), (again.enrolment.certificate, again.enrolment.key))
   // The key was made, and only its public half is said.
   privateKey = TestKeys.found(X25519.parsePrivate(secret(File.read(keyFile).trim())))

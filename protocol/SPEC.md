@@ -2,8 +2,9 @@
 
 A private network of our own: WireGuard between a handful of machines and the
 owner's devices, with a small coordinator of our own instead of anyone's
-service. Traffic always goes directly to the hub at home; the coordinator only
-tells members where the hub currently is.
+service. Traffic goes directly to the hub at home; the coordinator only
+tells members where the hub currently is, and carries sealed packets between
+two members only while the hub is gone.
 
 This is the island protocol: what each party does, what it may trust and what
 crosses the wire. `proto/island/v1/island.proto` is the wire format, and
@@ -49,7 +50,8 @@ member (phone, Mac) ──── data: WireGuard, directly ────▶ hub (
     coordinator's gRPC. Longest-prefix routing keeps everything else on the
     hub peer.
 
-No traffic but the coordinator's messages ever reaches the edge.
+No traffic but the coordinator's messages reaches the edge while the hub
+answers. What it carries when the hub is gone is under "Standby", below.
 
 ## Between members
 
@@ -67,8 +69,8 @@ No traffic but the coordinator's messages ever reaches the edge.
     Until they hold one, neither has a peer for the other at all.
   - A member reaches another through the hub until a direct handshake is
     fresh; its `/32` moves to the neighbour's peer only then, and back after
-    the handshake goes stale. The hub is the only fallback. Nothing between
-    members ever passes the edge.
+    the handshake goes stale. The hub is the only fallback while it answers;
+    while it does not, there is the standby (below).
 - **Local candidates.** Behind one router the hub sees every device at the
   router's address, which leads nowhere from inside, so the hub's view alone
   never links two devices on the same network. Every member, and every
@@ -493,6 +495,46 @@ A device is a member only when a **roster** signed by a **lock key** admits it.
   bytes: the Ed25519 seed, then the ML-DSA-65 seed. The phrase and the seeds
   are never stored on a device; the owner keeps the words.
 
+## Standby
+
+While the hub is silent, the edge may carry the packets of the WireGuard link
+that two members have with each other. It carries them as they are, sealed
+under keys that the two agreed end to end, and is no peer of either on that
+way. It is optional for an edge, and off without public UDP ports for it.
+
+- **Silent** means no handshake with the hub for 180 seconds. The edge and
+  each member judge that by their own link to the hub, and a member's word or
+  the edge's counts for nobody else. A member that has just started waits the
+  180 seconds.
+- **Passages.** While the hub is silent for the edge, it keeps one passage for
+  each pair of approved members that are not limited and have a handshake with
+  the edge in the last 180 seconds: two UDP ports on its public address, one
+  for each of the pair. It forwards what arrives at one port from the other
+  port to where the other member last sent from. A datagram counts only when it
+  comes from the address where WireGuard last authenticated that port's member;
+  any other is dropped without an answer. The edge answers nothing itself. When
+  a member's address changes, the pair gets other ports.
+- **Doors.** `WatchMembersResponse.doors` names a member, for each other member
+  with a passage, the port of its own end. A member takes the *port* alone from
+  it, and the address from its own link to the edge.
+- **Use.** A member uses a door only while the hub is silent for it, and only
+  for a neighbour that it holds a pair key with and has no direct link with. The
+  door comes after the neighbour's candidates on the member's own networks and
+  the search rests there. As on any link, the neighbour's `/32` moves to its
+  peer only on a fresh handshake. Pairs go on replacing their keys, through the
+  edge as before.
+- **Return.** At its first handshake with the hub a member gives up every link
+  that leads through the edge, and traffic goes through the hub. Once the edge
+  hears the hub it opens no more passages, and it closes all of them after 180
+  seconds.
+- **What stays with the hub.** The edge signs no roster and no directory,
+  admits nobody, routes nothing for an island address and answers no name.
+  A member takes names from the roster it verified. Limited members and machines
+  have no passage.
+
+An edge without the standby sends no doors, and a member that does not know
+them skips the field, so each works with the other as before.
+
 ## Keys against a quantum adversary
 
 WireGuard's handshake is Curve25519: someone who records traffic today and has
@@ -770,14 +812,21 @@ hold whatever it does, and a change that weakens one is a defect:
    neither of which it holds.
 3. It cannot point a device anywhere: keys, routes and DNS come from the
    network descriptor, and endpoints only from the hub's signed directory.
+   A door (above) is a port on the edge's own address, used only while the hub
+   is silent.
 4. It cannot hand a joining device another island: the device takes the
    descriptor only when its digest is the one in the invitation, which the
    inviting device computed from its own copy and which travels out of band.
    Before the device holds the pins, the edge sees only a digest of the
    code, so an observer of that unpinned connection cannot enrol with it.
-5. It cannot carry members' traffic: a device's peer for the edge carries
-   only the edge's own address, and the tunnel drops everything to it but the
-   gRPC port.
+5. It cannot read, change or invent members' traffic, nor bring it to itself:
+   a device's peer for the edge carries only the edge's own address, and the
+   tunnel drops everything to it but the gRPC port. While the hub is silent for
+   a member, and only then, it may carry packets that this member and another
+   sealed for each other. Its word does not make the hub silent: that is
+   the member's own link. It can keep a member from finding the hub again after
+   the hub's public address changed (6), and so be the carrier for longer than
+   it had to.
 6. It cannot keep a link down for more than a few minutes: re-pairing goes
    straight to the hub while their link works, and the hub keeps what it
    needs to recover on its own disk. The one exception is the hub's public
@@ -802,7 +851,9 @@ hold whatever it does, and a change that weakens one is a defect:
    either: it holds no lock key.
 
 What it can do is stop enrolment, withhold the descriptor and stop serving
-the stream, which costs convenience, not the links already made.
+the stream, which costs convenience, not the links already made. While the hub
+is gone it can also refuse to carry, and it sees which two members talk through
+it, when, how much and from which addresses.
 
 Settled trade-offs, so reviews do not reopen them:
 
@@ -818,6 +869,12 @@ Settled trade-offs, so reviews do not reopen them:
   its ten minutes can use the code once, as with a photographed QR code; the
   device it enrols waits for approval, and the approving device shows its
   fingerprint to compare.
+- **A hostile carrier over none.** With the hub gone, two members on different
+  networks have no other way to each other. The edge learns who talks to whom
+  and how much for as long as that lasts, and nothing else.
+- **The standby is for a hub that is gone.** A member that alone cannot reach a
+  hub that works gets no passage. Else the edge could call for one at any time,
+  or a member's bad network could move its traffic to the edge.
 - **The edge sees timing.** It relays offers when the direct path is down and
   receives the hub's logs, so it learns when pairs change, never to what.
 
@@ -837,5 +894,5 @@ sequence too long to write out is given as a rule, `byte i = f(i) mod 256`.
   behind the hub's router has no address of its own on the internet, so
   devices away from home reach it through the hub (devices at home link to
   it directly when it takes part), and while the hub is down only the local
-  network reaches it. A port forwarded to it would give it direct links from
+  network reaches it: it has no link to the edge, and so no passage. A port forwarded to it would give it direct links from
   anywhere; that is left for later.

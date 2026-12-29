@@ -96,7 +96,8 @@ a settled[Go, Async, r](Array<(Int, Listing)> others, a fn[State<Story>, r]() ac
         neighbours = [],
         roster = Some(TestIsland.firstRoster(members)),
         offers = [],
-        directory = None
+        directory = None,
+        doors = []
       ))
     )
     homeLists(1, others)

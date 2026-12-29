@@ -82,7 +82,8 @@ a beside[Go, Async](
     settings = TestIsland.settings(10),
     edge = Some(TestIsland.pins(10)),
     interface = TestKeys.island,
-    device
+    device,
+    names = None
   )
   networks = (fn[Async](Turn) give) -> {
     give(Step.networkIs([TestKeys.found(Ip.parse("192.168.7.21"))]))
@@ -139,7 +140,8 @@ Array<Route<[]>> played = [
       neighbours = [],
       roster = Some(TestIsland.firstRoster([10, neighbourNumber])),
       offers = [],
-      directory = None
+      directory = None,
+      doors = []
     ))
     Task.sleep(Time.hours(1))
   }),

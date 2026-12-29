@@ -18,13 +18,16 @@ import Lib.Ip (Endpoint, Ip)
 import Lib.Key (Key)
 import Lib.MlKem (Encapsulated, StoredKey)
 import Lib.Sealing (Nonce)
+import Island.UdpPassage (Passage)
 import Lib.X25519 (PublicKey)
 import Std.Array
 import Std.Bytes (Bytes)
+import Std.Int
 import Std.Map (Map)
 import Std.Set (Set)
 import Std.SortedMap (SortedMap)
 import Std.Time (Instant)
+import Std.UInt16
 
 /// This is the truth, and the database and the edge's WireGuard follow it (`Island.Coordinator.Store`
 /// and `Island.Coordinator.Peers`).
@@ -49,6 +52,10 @@ type Edge(
   Map<UInt64, PairOffer> pairOffers,
   /// Where home was last seen, and since when it is there.
   Option<(Endpoint, Instant)> home,
+  /// Since when the edge hears home without a break, `None` while home is silent.
+  Option<Instant> homeSince,
+  /// The ways between members while home is silent, by the keys of both, the lower one first.
+  Map<(PublicKey, PublicKey), Passage> passages,
   /// Where the devices were last seen.
   Map<PublicKey, Endpoint> sightings,
   /// What home last published for its members. The edge cannot make one.
@@ -78,8 +85,14 @@ type Settings(
   /// With no lock key in it, every device that joins is a member.
   Trust trust,
   /// Members that reach only home, by their names.
-  Map<String, Ip> limited
+  Map<String, Ip> limited,
+  /// The public ports for passages between members while home is silent, `None` when the edge never
+  /// stands by.
+  Option<Ports> standby
 )
+
+/// The ports from the first to the last, both included.
+type Ports(UInt16 first, UInt16 last)
 
 /// A device that joined. Its link to the edge runs on `key`, worked out from `base`.
 type Enrolled(
@@ -146,10 +159,18 @@ Edge empty(Settings settings) {
     homeKey = None,
     pairOffers = Empty.empty(),
     home = None,
+    homeSince = None,
+    passages = Empty.empty(),
     sightings = Empty.empty(),
     directory = None,
     streams = Streams.every(Time.seconds(25))
   )
+}
+
+/// The ports, in order.
+Array<UInt16> all(Ports ports) {
+  numbers = Array.range(Int.fromUInt16(ports.first), Int.fromUInt16(ports.last) + 1)
+  numbers.filterMap(UInt16.fromInt)
 }
 
 /// Whether only a signed roster makes members.

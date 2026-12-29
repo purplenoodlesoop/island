@@ -146,6 +146,28 @@ coming alive, with one logged backstop a minute later. It reads the roster
 when the directory's version is newer. A member asleep for longer than the
 edge's ten-minute backstop is whole within 5 s of waking (the VM test).
 
+With `--names <file>` it keeps the members' names there for the machine's own
+resolver, `<address> <name>.<domain>` a line, as home does for its own, and
+writes it when a verified roster changes them. So names need neither home nor
+the edge. `--domain` is `island` unless the island has another.
+
+## The standby
+
+[docs/standby.md](docs/standby.md) says why it is as it is. On the edge
+`Island.Coordinator.Standby` decides in `step`, at each look at WireGuard, which
+passages there are; `Server` opens and closes the sockets by the difference, as
+it does with peers and the disk, and `Island.UdpPassage` carries the datagrams.
+In a member the way through the edge is one more ladder (`Ladder.past`), which
+takes the place of the usual one while `Node.isHomeSilent`; a link through the
+edge counts as direct only then, and only while its door is the one the edge
+last named, so nothing has to remember to end it. The apps do the same in
+`Plan`; the list then says `Through the edge, sealed`. They do not answer names
+while home is silent.
+
+It is set with `services.island.coordinator.standby = { first = 7500; last =
+7699; }` or `install --standby 7500-7699`, two ports for each pair of members.
+The module opens them in the firewall.
+
 ## Machines and limited members here
 
 A machine opts in to direct links with `services.island.machine` (`island
@@ -1132,6 +1154,16 @@ apps not allowed, or OpenSSH not installed.
   approved once it hears the chain from its pins.
 - **Dart, SSH:** the Include goes first and once, and the Mac's configuration
   applies to island hosts alone.
+- **The NixOS VM test of the standby** (`island-standby-vm`): two members behind
+  NAT routers of their own, one of which gives every destination another port, so
+  they have no direct link. Home is switched off without a word. The two then
+  reach each other by name through the edge, replace their pair key there twice,
+  the edge holds neither key and sees nothing of what a ping carries, and a
+  stranger's datagram gets no answer. The coordinator is started again meanwhile.
+  When home is back, both go through it again and the edge closes the ports.
+- **Dart, the standby:** the same rules in the apps' plan: a door means nothing
+  while home answers, the link outlives the last directory, and home's first
+  handshake ends it.
 - **The SSH VM test** (`island-ssh-vm`: edge, hub, a member and a machine
   with sshd): the hub makes the authority, root's alone; the machine
   takes its host certificate, with its name, `<name>.<domain>` and

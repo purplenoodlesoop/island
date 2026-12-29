@@ -42,8 +42,9 @@ There are three roles:
   *directory* of where each member, and the hub itself, can be reached.
 - **The edge** (`island-coordinator`) has a fixed public address. It enrols
   new devices and relays signed rosters, key offers and the hub's directory.
-  Devices reach it over a WireGuard peer limited to the edge's own address,
-  so no member traffic can flow through it.
+  Devices reach it over a WireGuard peer limited to the edge's own address.
+  When the hub dies it can carry packets that two members sealed for each
+  other, until the hub is back.
 - **Members** are your devices: the app on Android, macOS and Linux, or the
   `island` command on any Linux machine. Each keeps one WireGuard interface
   with the hub as its main peer. Two members that have agreed a key talk
@@ -77,9 +78,11 @@ machine. Whatever the edge does:
    the edge never holds, so it cannot forge or alter them either.
 3. **It cannot point a device anywhere else.** Keys, routes and DNS come from
    the app's build, and endpoints only from the hub's signed directory.
-4. **It cannot carry your traffic.** A device's peer for the edge covers only
+4. **It cannot read your traffic.** A device's peer for the edge covers only
    the edge's own address, and the tunnel drops everything from it except
-   replies on the coordinator's port.
+   replies on the coordinator's port. Only while a device has not heard the hub
+   for three minutes may the edge carry packets for it, sealed between that
+   device and another with keys the edge never has.
 5. **It cannot keep a link down for long.** Devices re-key straight with the
    hub while their link works, and the hub keeps what it needs on its own
    disk. The one exception: when the hub's public address changes, devices
@@ -90,7 +93,18 @@ machine. Whatever the edge does:
 
 What the edge *can* do is stop enrolling devices and stop relaying updates.
 That costs convenience, never the links you already have. It also sees when
-pairs re-key, though never the keys.
+pairs re-key, though never the keys, and, while the hub is gone, which devices
+talk through it and how much.
+
+### When the hub dies
+
+Give the edge some public UDP ports and it stands in: members that have no
+direct link reach each other through it, still end to end and post-quantum, and
+go back to the hub by themselves when it returns. It admits nobody and answers
+no names meanwhile. On NixOS it is
+`services.island.coordinator.standby = { first = 7500; last = 7699; };`,
+elsewhere `install --standby 7500-7699`, two ports for each pair of members.
+[docs/standby.md](docs/standby.md) has the whole of it.
 
 ## Quick start
 
@@ -365,6 +379,8 @@ island is young. Expect rough edges and breaking changes. Not done yet:
 - the Linux app is built for x86_64 only;
 - a fixed machine behind the hub's router is reached through the hub, and
   only from the local network while the hub is down;
+- while the hub is down the apps show every device and its address, but answer
+  no `.island` names; `island follow --names` does;
 - the app cannot yet tell a device reached through the hub from one that is
   offline;
 - no app store builds: you build and sign the apps yourself.

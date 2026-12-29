@@ -11,9 +11,13 @@ import Island.Member.ToHome
 import Island.Watching (Watching)
 import Island.Wire
 import Lib.Rpc (RpcError)
+import Lib.X25519 (PublicKey)
+import Std.Int
 import Std.Log (Log)
+import Std.Map (Map)
 import Std.Set
 import Std.Time (Instant)
+import Std.UInt16
 
 /// Opens a stream: home's with the addresses that this device has now, and the edge's when there is
 /// a link to it.
@@ -104,9 +108,20 @@ _set[State<Node>](Stream stream, Watching watching) {
 _hearMembers[Deciding](Wire.WatchMembersResponse message, Instant now) {
   message.roster.forEach((roster) -> Rosters.hear(roster, now))
   message.directory.forEach((signed) -> _hearDirectory(signed, False, now))
+  State.update((node) -> Node(...node, doors = _doors(message.doors)))
   // The roster may have brought the neighbour who offers.
   Neighbours.settle(now)
   Neighbours.takeOffers(message.offers, now)
+}
+
+// A port of the edge's own address is all that it can say here. What does not read is left out.
+Map<PublicKey, UInt16> _doors(Array<Wire.Door> doors) {
+  Map.fromArray(doors.filterMap((door) ->
+    match (X25519.parse(door.publicKey), UInt16.fromInt(Int.fromUInt32(door.port))) {
+      (Some(publicKey), Some(port)) if port > 0 -> Some((publicKey, port)),
+      else -> None
+    }
+  ))
 }
 
 // Home's directory, straight from it or relayed by the edge. The edge may hold one back and show it

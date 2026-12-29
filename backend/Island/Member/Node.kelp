@@ -40,6 +40,10 @@ type Node(
   Option<HomeLink> home,
   /// `None` for a machine, which has no link to the edge.
   Option<EdgeSide> edge,
+  /// When home was last heard, and at first when the device started.
+  Instant homeHeard,
+  /// The edge's ports behind which the others are while home is silent.
+  Map<PublicKey, UInt16> doors,
   Map<Stream, Watching> streams,
   Map<PublicKey, Neighbour> neighbours,
   /// What home last said of each device, and when home signed the latest directory.
@@ -162,6 +166,8 @@ Node start(Settings settings, Option<EdgePins> edge, Device device, Instant now)
       restarts = Restarts.none,
       rejoined = None
     )),
+    homeHeard = now,
+    doors = Empty.empty(),
     streams = Empty.empty(),
     neighbours = Empty.empty(),
     listings = Empty.empty(),
@@ -178,6 +184,17 @@ Node start(Settings settings, Option<EdgePins> edge, Device device, Instant now)
 Option<Instant> handshakeWith(Node node, PublicKey publicKey) {
   peer = node.peers.find((one) -> one.publicKey == publicKey)
   peer.flatMap((one) -> one.handshake)
+}
+
+/// Whether nothing was heard of home for three minutes. Only then does the edge stand in for it.
+Bool isHomeSilent(Node node) {
+  node.homeHeard.add(Links.silence) <= node.looked
+}
+
+/// The edge's address in public, as its link has it.
+Option<Ip> edgeIp(Node node) {
+  peer = node.peers.find((one) -> node.isEdge(one.publicKey))
+  peer.flatMap((one) -> one.endpoint).map((endpoint) -> endpoint.ip)
 }
 
 /// Whether the peer is the edge.

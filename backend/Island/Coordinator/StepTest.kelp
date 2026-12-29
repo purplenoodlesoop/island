@@ -1,10 +1,11 @@
 /// What the coordinator promises, as the protocol's SPEC.md and docs/reactive.md
 /// state it. Every call here is a real message with a real proof.
 
-import Island.Approval (SignedRoster)
+import Island.Approval (Approved, SignedRoster)
 import Island.Calls (Delivery, Origin, Ticket, Told)
 import Island.Code
 import Island.Coordinator.Edge (Edge, Enrolled)
+import Island.Coordinator.Standby
 import Island.Coordinator.Step (News)
 import Island.Coordinator.TestEdge
 import Island.EdgeLink
@@ -15,16 +16,90 @@ import Island.Sealed (Purpose)
 import Island.Serving (Event)
 import Island.TestKeys
 import Island.Wire
-import Lib.Ip (Endpoint)
+import Lib.Ip (Endpoint, Ip)
 import Lib.Key (Key)
 import Lib.MlKem
 import Lib.Protobuf (ProtobufError)
 import Lib.Rpc (Status)
 import Lib.Sealing
+import Lib.WireGuard (Peer)
 import Lib.X25519 (PublicKey)
 import Std.Array
 import Std.Bytes (Bytes)
 import Std.Time
+
+// Standing by while home is silent
+
+passagesOpenOnlyWhileHomeIsSilent[Test, Go]() {
+  (ada, bob) = (TestEdge.device(10, "ada"), TestEdge.device(11, "bob"))
+  with TestEdge.on(islandOf([ada, bob]))
+  _ = TestEdge.watches(0, ada, 1)
+  seen = (Int second, Int home) ->
+    doorsAt(second, home, [(ada, "198.51.100.7"), (bob, "203.0.113.9")])
+  Test.assertEqual([], seen(100, 0))
+  Test.assertEqual([], seen(179, 0))
+  // The ports of one pair are two, and each hears of its own.
+  Test.assertEqual([Wire.Door(publicKey = bob.publicKey.format(), port = 7500)], seen(180, 0))
+  Test.assertEqual(
+    [Wire.Door(publicKey = ada.publicKey.format(), port = 7501)],
+    Standby.doorsFor(State.get(), bob.publicKey)
+  )
+  // Home is back: the passage stays for three minutes, and is gone.
+  Test.assertEqual(1, seen(500, 500).length())
+  Test.assertEqual(1, seen(679, 600).length())
+  Test.assertEqual([], seen(680, 600))
+}
+
+onlyMembersThatTheEdgeHearsHaveAPassage[Test, Go]() {
+  (ada, bob) = (TestEdge.device(10, "ada"), TestEdge.device(11, "bob"))
+  (guest, waiting) = (TestEdge.device(18, "guest"), TestEdge.device(12, "waiting"))
+  edge = islandOf([ada, bob, guest])
+  with TestEdge.on(Edge(...edge, enrolled = edge.enrolled.insert(waiting.publicKey, waiting)))
+  places = [ada, bob, guest, waiting].map((device) -> (device, "198.51.100.7"))
+  _ = doorsAt(300, 0, places)
+  Test.assertEqual(1, State.get().passages.length())
+  // Bob is gone, as far as the edge can hear.
+  _ = doorsAt(300, 0, [(ada, "198.51.100.7")])
+  Test.assertEqual(0, State.get().passages.length())
+}
+
+aMemberThatMovedGetsAnotherPassage[Test, Go]() {
+  (ada, bob) = (TestEdge.device(10, "ada"), TestEdge.device(11, "bob"))
+  with TestEdge.on(islandOf([ada, bob]))
+  port = (String place) ->
+    doorsAt(300, 0, [(ada, place), (bob, "203.0.113.9")]).map((door) -> door.port)
+  Test.assertEqual([7500], port("198.51.100.7"))
+  Test.assertEqual([7500], port("198.51.100.7"))
+  // The ports of before may still be open for the old address.
+  Test.assertEqual([7502], port("198.51.100.8"))
+}
+
+morePairsThanPortsWaitForHome[Test, Go]() {
+  devices = Array.range(10, 14).map((number) -> TestEdge.device(number, "device ${number}"))
+  with TestEdge.on(islandOf(devices))
+  _ = doorsAt(300, 0, devices.map((device) -> (device, "198.51.100.7")))
+  // Six ports are three of the six pairs.
+  Test.assertEqual(3, State.get().passages.length())
+}
+
+// The edge with these members, and nobody waiting.
+Edge islandOf[Go](Array<Enrolled> devices) {
+  signed = TestEdge.signed(TestEdge.firstRoster(devices), [TestEdge.laptop])
+  Edge(...TestEdge.joinedBy(devices), approved = Some(Approved(signed, network = None)))
+}
+
+// The edge looks at that second, when it last heard home at another, and the devices at these
+// addresses just now. What it then tells device 10.
+Array<Wire.Door> doorsAt[State<Edge>, Go](Int second, Int home, Array<(Enrolled, String)> devices) {
+  heard = (Int at) -> Some(TestEdge.later(at))
+  itself = TestEdge.peer(TestEdge.device(1, "home"), heard(home))
+  others = devices.map(((device, place)) -> Peer(
+    ...TestEdge.peer(device, heard(second)),
+    endpoint = Some(Endpoint(ip = TestKeys.found(Ip.parse(place)), port = 51820))
+  ))
+  _ = TestEdge.happens(second, Happened(Looked([itself] ++ others)))
+  Standby.doorsFor(State.get(), TestKeys.publicKey(10))
+}
 
 // Joining
 
@@ -138,7 +213,15 @@ aDeviceThatWaitsSeesItselfAlone[Test, Go]() {
   Test.assertEqual([TestKeys.name("bob")], members.map((member) -> member.name))
   Test.assertEqual(None, roster)
   Test.assertEqual(
-    [Wire.WatchMembersResponse(neighbours = [], roster = None, offers = [], directory = None)],
+    [
+      Wire.WatchMembersResponse(
+        neighbours = [],
+        roster = None,
+        offers = [],
+        directory = None,
+        doors = []
+      )
+    ],
     TestEdge.shown(TestEdge.watches(0, bob, 2), 2)
   )
   Test.assertEqual(Some(PermissionDenied), TestEdge.refusal(offers(0, bob, 3, ada.publicKey), 3))

@@ -9,6 +9,7 @@ import Island.Coordinator.LinkKeys
 import Island.Coordinator.Relay
 import Island.Coordinator.Served (EdgeMethod)
 import Island.Coordinator.Shown
+import Island.Coordinator.Standby
 import Island.Serving (Event)
 import Lib.WireGuard (Peer)
 import Std.Array
@@ -44,6 +45,7 @@ type News =
       Happened(Looked(peers)) -> {
         _locate(peers, now)
         LinkKeys.heal(peers, now)
+        Standby.look(peers, now)
         Relay.expire(now)
       }
     }

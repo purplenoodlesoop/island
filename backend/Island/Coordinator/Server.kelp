@@ -13,13 +13,21 @@ import Island.Serving (Event)
 import Lib.InterfaceName (InterfaceName)
 import Lib.Rpc (RpcError)
 import Lib.Sqlite (Sqlite, SqliteError)
+import Island.UdpPassage (Passage)
 import Lib.WireGuard (WireGuard)
+import Std.Array
+import Std.Chan (Chan)
 import Std.Log (Log)
+import Std.Map (Map)
 import Std.Random (Random)
+import Std.Task
 import Std.Time (Clock)
 
 /// Why the coordinator cannot go on.
 type ServerError = NotStored(SqliteError) | NotServed(RpcError)
+
+// What stays the same while it runs. `passages` takes those that are to be open, whenever they change.
+type _Running(InterfaceName interface, Chan<Array<Passage>> passages)
 
 /// Serves devices, home and the edge's own command line until the program is told to stop.
 run[Go, Async, Sqlite, WireGuard, Deployment, Secrets, Clock, Random, Log, Fail<ServerError>](
@@ -32,14 +40,15 @@ run[Go, Async, Sqlite, WireGuard, Deployment, Secrets, Clock, Random, Log, Fail<
     (config.ownSocket, Served.island),
     (config.enrolment, Served.enrolment)
   ]
-  (_, started) = _follow(config.interface, edge, Happened(Started))
+  running = _Running(interface = config.interface, passages = Chan.make(16))
+  (_, started) = running._follow(edge, Happened(Started))
   with mapError(NotServed)
   Serving.serve(
     servers,
-    [],
+    [(_) -> _carry(running.passages)],
     started,
-    (before, event) -> _follow(config.interface, before, event),
-    (before) -> _look(config.interface, before)
+    (before, event) -> running._follow(before, event),
+    (before) -> running._look(before)
   )
 }
 
@@ -54,6 +63,7 @@ String errorMessage(ServerError error) {
 // fails is put right at the next look, and whoever waits is not told that all is well.
 (Array<Told>, Edge) _follow[
   Sqlite,
+  Async,
   WireGuard,
   Deployment,
   Secrets,
@@ -61,15 +71,17 @@ String errorMessage(ServerError error) {
   Random,
   Log,
   Fail<ServerError>
-](InterfaceName interface, Edge before, Event<News, EdgeMethod> event) {
+](_Running running, Edge before, Event<News, EdgeMethod> event) {
   (told, after) = Step.step(before, Clock.now(), event)
   mapError(NotStored, () -> Store.save(before, after))
-  isInLine = Interface.change(interface, Peers.between(before, after))
+  isInLine = Interface.change(running.interface, Peers.between(before, after))
+  if before.passages != after.passages { running.passages.send(after.passages.values()) }
   (Interface.honest(told, isInLine), after)
 }
 
 (Array<Told>, Edge) _look[
   Sqlite,
+  Async,
   WireGuard,
   Deployment,
   Secrets,
@@ -77,12 +89,36 @@ String errorMessage(ServerError error) {
   Random,
   Log,
   Fail<ServerError>
-](InterfaceName interface, Edge before) {
-  match Interface.read(interface) {
+](_Running running, Edge before) {
+  match Interface.read(running.interface) {
     Some(device) -> {
-      _ = Interface.change(interface, Peers.repairs(before, device.peers))
-      _follow(interface, before, Happened(Looked(device.peers)))
+      _ = Interface.change(running.interface, Peers.repairs(before, device.peers))
+      running._follow(before, Happened(Looked(device.peers)))
     },
     None -> ([], before)
   }
+}
+
+// Keeps these passages open and no others. Each is a task of its own, and ends when it is told to.
+_carry[Go, Async, Log](Chan<Array<Passage>> passages) {
+  Map<Passage, Chan<()>> none = Empty.empty()
+  _ = runState(none, () -> Task.scope(() -> passages.forEach((wanted) -> {
+    open = State.get()
+    open.filter((passage, _) -> !wanted.contains(passage)).values().forEach(Chan.close)
+    kept = open.filter((passage, _) -> wanted.contains(passage))
+    begun = wanted
+      .filter((passage) -> !open.contains(passage))
+      .map((passage) -> {
+        end = Chan.make(1)
+        Task.start(() -> Task.race(
+          () -> match try(() -> passage.carry()) {
+            Ok(()) -> (),
+            Err(error) -> Log.error("no way between two members: ${error.message}", [])
+          },
+          () -> { _ = end.receive() }
+        ))
+        (passage, end)
+      })
+    State.update((_) -> begun.fold(kept, (all, (passage, end)) -> all.insert(passage, end)))
+  })))
 }

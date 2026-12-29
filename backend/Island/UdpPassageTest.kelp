@@ -1,0 +1,64 @@
+/// A passage over real sockets of this machine.
+
+import Island.TestKeys
+import Island.UdpPassage (Gate, Passage)
+import Lib.Ip (Ip)
+import Lib.Udp
+import Std.Bytes
+import Std.String
+import Std.Task
+import Std.Time (Duration)
+import Std.UInt16
+
+whatOnePartySendsReachesTheOther[Test, Go, Async]() {
+  local = TestKeys.found(Ip.parse("127.0.0.1"))
+  passage =
+    Passage(one = Gate(port = 47611, from = local), other = Gate(port = 47612, from = local))
+  // One sends again and again, and the other hears it at the gate that it sends to itself.
+  heard = beside(passage, () ->
+    Task.race(() -> sendsOn(47611, "one"), () -> asksOn(47612, "other", Time.milliseconds(500)))
+  )
+  Test.assertEqual("one", heard)
+}
+
+aStrangersDatagramGoesNowhere[Test, Go, Async]() {
+  (local, elsewhere) =
+    (TestKeys.found(Ip.parse("127.0.0.1")), TestKeys.found(Ip.parse("192.0.2.1")))
+  passage =
+    Passage(one = Gate(port = 47613, from = elsewhere), other = Gate(port = 47614, from = local))
+  heard = beside(passage, () -> Task.race(
+    () -> sendsOn(47613, "stranger"),
+    () -> Task.timeout(Time.seconds(1), () -> asksOn(47614, "other", Time.milliseconds(500)))
+  ))
+  Test.assertEqual(None, heard)
+}
+
+a beside[Go, Async](Passage passage, a fn[Go, Async]() action) {
+  Task.race(
+    () -> match try(() -> passage.carry()) {
+      Ok(()) -> unreachable("a passage does not end by itself"),
+      Err(error) -> unreachable(error.message)
+    },
+    action
+  )
+}
+
+a sendsOn[Go, Async](UInt16 port, String text) {
+  _ = asksOn(port, text, Time.milliseconds(50))
+  sendsOn(port, text)
+}
+
+// Asks until something comes back, for so long each time.
+String asksOn[Go, Async](UInt16 port, String text, Duration patience) {
+  address = TestKeys.found(Udp.address("127.0.0.1", port))
+  question = Bytes.fromString(text)
+  match Task.timeout(patience, () -> try(() -> address.ask(question))) {
+    Some(Ok(answer)) -> TestKeys.found(String.fromBytes(answer)),
+    // Nobody listens there yet.
+    Some(Err(_)) -> {
+      Task.sleep(Time.milliseconds(20))
+      asksOn(port, text, patience)
+    },
+    None -> asksOn(port, text, patience)
+  }
+}

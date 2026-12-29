@@ -587,6 +587,19 @@ message WatchMembersResponse {
   SignedRoster roster = 2;
   repeated PairOffer offers = 3;
   SignedDirectory directory = 4;
+  // A way to each other member while the hub is silent; empty while the edge
+  // hears the hub. A member uses one only while it does not hear the hub
+  // itself.
+  repeated Door doors = 5;
+}
+
+// A port of the edge's public address, for this pair of members and this end
+// of it alone: what the caller sends there reaches the other member, sealed
+// between the two, and the other's packets come back from it.
+message Door {
+  // The other member's.
+  string public_key = 1;
+  uint32 port = 2;
 }
 
 message RevokeRequest {

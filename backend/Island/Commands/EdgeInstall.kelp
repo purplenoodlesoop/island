@@ -4,12 +4,16 @@ import Island.Commands.Install (Unit)
 import Island.Commands.Operator (Operator)
 import Island.Commands.ServerOptions
 import Island.Coordinator.Config (Written, WrittenEnrolment, WrittenMachine)
+import Island.Coordinator.Edge (Ports)
 import Island.Trouble (Trouble)
 import Lib.Command (Commands)
 import Lib.Flags (Detail, FromFlag)
 import Lib.Ip (Ip)
 import Lib.X25519 (PublicKey)
+import Std.Int
 import Std.Json
+import Std.String
+import Std.UInt16
 
 type Installing(
   ServerOptions.ServerOptions server,
@@ -24,8 +28,25 @@ type Installing(
   Ip enrolmentHost,
   UInt16 enrolmentPort,
   Bool noTls,
-  Option<String> network
+  Option<String> network,
+  Option<PortsOption> standby
 )
+
+/// Ports of this machine: `FIRST-LAST`.
+type PortsOption(Ports)
+
+instance FromFlag<PortsOption> {
+  form(name) {
+    Flags.one(name, "FIRST-LAST", (text) -> match text.splitOnce("-") {
+      Some((first, last)) -> match (_port(first), _port(last)) {
+        (Some(from), Some(to)) if from > 0 && from < to ->
+          Some(PortsOption(Ports(first = from, last = to))),
+        else -> None
+      },
+      None -> None
+    })
+  }
+}
 
 Ip anywhere = match Ip.parse("0.0.0.0") {
   Some(ip) -> ip,
@@ -51,7 +72,10 @@ instance FromFlag<Installing> {
       enrolmentHost = Flags.about("Where devices enrol, in public").or(anywhere),
       enrolmentPort = Flags.about("The port for that").or(7443),
       noTls = Flags.about("Serve enrolment without TLS"),
-      network = Flags.of("FILE", "The network, in the app's form, for devices with an invitation")
+      network = Flags.of("FILE", "The network, in the app's form, for devices with an invitation"),
+      standby = Flags.about(
+        "Public UDP ports on which members reach each other through this machine while home is silent, two for each pair"
+      )
     ))
   }
 }
@@ -103,6 +127,14 @@ Written configuration[Operator, Go, Fail<Trouble>](Installing installing) {
     adminSocket = "/run/island/admin.sock",
     enrolmentKem = "/var/lib/island/enrolment-kem",
     network = installing.network,
-    limited = None
+    limited = None,
+    standby = installing.standby.map((option) -> {
+      PortsOption(ports) = option
+      ports
+    })
   )
+}
+
+Option<UInt16> _port(String text) {
+  Int.parse(text).flatMap(UInt16.fromInt)
 }

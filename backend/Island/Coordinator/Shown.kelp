@@ -4,6 +4,7 @@ import Island.Calls (Callers)
 import Island.Coordinator.Edge (Audience, Edge)
 import Island.Coordinator.Relay
 import Island.Coordinator.Rosters
+import Island.Coordinator.Standby
 import Island.Limited
 import Island.Wire
 import Lib.Protobuf
@@ -88,9 +89,16 @@ Wire.WatchMembersResponse _neighbours(Edge edge, PublicKey reader) {
       }),
       roster = Rosters.inForce(edge),
       offers = Relay.offersFor(edge, reader),
-      directory = edge.directory
+      directory = edge.directory,
+      doors = Standby.doorsFor(edge, reader)
     )
   } else {
-    Wire.WatchMembersResponse(neighbours = [], roster = None, offers = [], directory = None)
+    Wire.WatchMembersResponse(
+      neighbours = [],
+      roster = None,
+      offers = [],
+      directory = None,
+      doors = []
+    )
   }
 }

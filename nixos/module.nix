@@ -149,7 +149,7 @@ let
       minRosterVersion = cfg.minRosterVersion;
       recoveryKey = cfg.recoveryKey;
       rosterDigest = cfg.rosterDigest;
-      inherit (cfg.coordinator) network limited;
+      inherit (cfg.coordinator) network limited standby;
     }
   );
 
@@ -326,6 +326,28 @@ in
           guest-laptop = "10.20.0.40";
         };
         description = "Limited members by name, each with its island address. The apps offer each name not yet enrolled when adding a device, and the coordinator gives its address out only to an invitation for that name (or to `island-coordinator invite --address` on the edge), relays its pair keys with the hub alone, never with another member, shows it no neighbours, shows it to no member as a neighbour and lets it invite nobody; the hub's directory shows it no other member or machine and shows it to none, and a machine told of it (`services.island.machine.limited`) never links with it. What they may reach through the hub and on each machine is the hosts' firewalls to decide.";
+      };
+      standby = mkOption {
+        type = types.nullOr (
+          types.submodule {
+            options = {
+              first = mkOption {
+                type = types.port;
+                description = "The first public UDP port.";
+              };
+              last = mkOption {
+                type = types.port;
+                description = "The last public UDP port.";
+              };
+            };
+          }
+        );
+        default = null;
+        example = {
+          first = 7500;
+          last = 7699;
+        };
+        description = "Public UDP ports on which members reach each other through this machine while the hub is silent, two for each pair of members; the module opens them in the host's firewall. The edge carries the packets sealed between the two members, with a pre-shared key that it never holds (docs/standby.md). Null: it never stands by.";
       };
       hubPresharedKeyFile = mkOption {
         type = types.nullOr types.str;
@@ -592,6 +614,12 @@ in
         };
       };
       environment.systemPackages = [ cfg.coordinator.package ];
+      networking.firewall.allowedUDPPortRanges = lib.mkIf (cfg.coordinator.standby != null) [
+        {
+          from = cfg.coordinator.standby.first;
+          to = cfg.coordinator.standby.last;
+        }
+      ];
     })
 
     (mkIf cfg.tunnel.enable {

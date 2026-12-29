@@ -38,7 +38,9 @@ Whatever the edge does:
 3. **It cannot send a device elsewhere.** A door is a number. The address is the one where the
    device's own link to the edge is, whose key is pinned.
 4. **It cannot begin.** A member uses a door only when its own link to home has had no handshake for
-   three minutes, whatever the edge says. While home answers, doors mean nothing.
+   three minutes, whatever the edge says. While home answers, doors mean nothing. What it can do is
+   what it always could: withhold the note with home's new address after the provider changed it.
+   Members that are away then do not find home, and the edge stays their carrier for as long.
 5. **It reaches no member itself.** The filter in every tunnel stays: from the edge's island address
    come only answers from the coordinator's port. The passages lie outside the tunnel.
 6. **A stranger gets nothing out of it.** A passage takes packets only from the two addresses where

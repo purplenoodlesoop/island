@@ -320,8 +320,10 @@ let
     server.succeed("systemctl restart island-machine")
     server.wait_for_unit("island-machine.service")
 
+    names = ""
+
     def follow(machine):
-        machine.succeed("systemd-run --unit island-follow --setenv=PATH=/run/current-system/sw/bin island follow --network /root/network --interface island --rotate-every 10 --edge-base $(jq -r .edge.presharedKey /root/membership.json)")
+        machine.succeed(f"systemd-run --unit island-follow --setenv=PATH=/run/current-system/sw/bin island follow --network /root/network --interface island --rotate-every 10 {names} --edge-base $(jq -r .edge.presharedKey /root/membership.json)")
 
     def start_again(machine, observer, *keys):
         machine.succeed("systemctl stop island-follow && (systemctl reset-failed island-follow || true)")
@@ -570,6 +572,91 @@ let
         alpha.succeed(f"ping -c3 -W2 {delta_address}")
   '';
 
+  # Its router gives every destination a port of its own, so it has no direct link with anybody.
+  apart = ''
+    far.wait_until_succeeds("iptables -t nat -S | grep -q MASQUERADE", timeout=120)
+    far.succeed("iptables -t nat -I POSTROUTING -o eth1 -j MASQUERADE --random-fully && ${pkgs.conntrack-tools}/bin/conntrack -F")
+    names = "--names /var/lib/island-names/members"
+    for machine in [alpha, delta]:
+        machine.wait_for_unit("dnsmasq.service")
+    delta_key, delta_address = enrol(delta, "delta")
+  '';
+
+  standby = ''
+    def psk(peer):
+        return f"wg show island preshared-keys | grep -F '{peer}' | cut -f2"
+
+    def agree(_):
+        ours, theirs = alpha.succeed(psk(delta_key)).strip(), delta.succeed(psk(alpha_key)).strip()
+        return ours if ours == theirs and ours not in ("", "(none)") else None
+
+    def through_the_edge(machine, key, address):
+        machine.wait_until_succeeds(f"wg show island endpoints | grep -F '{key}' | grep -q '203.0.113.3:75' && wg show island allowed-ips | grep -F '{key}' | grep -q '{address}/32'", timeout=300)
+
+    pair = [(alpha, delta_key, delta_address, "delta"), (delta, alpha_key, alpha_address, "alpha")]
+
+    with subtest("two members that have no direct link go through home, by name, and the edge carries nothing"):
+        for machine, key, address, name in pair:
+            machine.wait_until_succeeds(f"ping -c1 -W2 {name}.island", timeout=150)
+            machine.fail(f"wg show island allowed-ips | grep -F '{key}' | grep -q '{address}/32'")
+        retry(lambda _: agree(_) is not None, timeout_seconds=60)
+        edge.fail("ss -Huln | grep -q ':75'")
+
+    with subtest("home dies, and the two reach each other by name through the edge"):
+        hub.succeed("sync")
+        hub.crash()
+        for machine, key, address, name in pair:
+            through_the_edge(machine, key, address)
+        for machine, _, _, name in pair:
+            machine.wait_until_succeeds(f"ping -c1 -W2 {name}.island", timeout=60)
+            machine.succeed("journalctl -u island-follow | grep -q 'through the edge, sealed, to '")
+            machine.fail("ping -c1 -W2 10.20.0.1")
+        edge.succeed("journalctl -u island-coordinator | grep -q 'home is silent: the edge carries sealed packets between members'")
+
+    with subtest("the two replace their post-quantum key without home, and the edge has neither it nor what they say"):
+        retry(lambda _: agree(_) is not None, timeout_seconds=60)
+        first = agree(None)
+        retry(lambda _: agree(_) not in (None, first), timeout_seconds=120)
+        for key in (first, alpha.succeed(psk(delta_key)).strip()):
+            edge.fail(f"wg show island preshared-keys | grep -qF '{key}'")
+            edge.fail(f"grep -rqF '{key}' /var/lib/island /run/island")
+        edge.succeed("systemd-run --unit capture ${pkgs.tcpdump}/bin/tcpdump -i eth1 -U -w /root/carried udp portrange 7500-7599")
+        edge.wait_until_succeeds("journalctl -u capture | grep -q 'listening on'", timeout=30)
+        marker = "69736c616e642d6d61726b"
+        alpha.succeed(f"ping -c5 -s 200 -p {marker} delta.island")
+        edge.succeed("systemctl stop capture")
+        assert int(edge.succeed("stat -c %s /root/carried").strip()) > 5 * 200
+        edge.fail("grep -qa 'island-mark' /root/carried")
+
+    with subtest("a stranger hears nothing from a passage"):
+        port = int(alpha.succeed(f"wg show island endpoints | grep -F '{delta_key}' | grep -o ':75[0-9][0-9]'").strip()[1:])
+        assert "" == router.succeed(f"echo hello | timeout 3 ${pkgs.libressl.nc}/bin/nc -u -s 203.0.113.9 -w2 203.0.113.3 {port} || true").strip()
+
+    with subtest("a coordinator that starts again finds its place"):
+        since = edge.succeed("date +%s").strip()
+        edge.succeed("systemctl restart island-coordinator")
+        edge.wait_until_succeeds(f"journalctl -u island-coordinator --since @{since} | grep -q 'home is silent'", timeout=120)
+        alpha.wait_until_succeeds("ping -c1 -W2 delta.island", timeout=300)
+        delta.wait_until_succeeds("ping -c1 -W2 alpha.island", timeout=60)
+
+    with subtest("home is back, everything goes through it again, and the edge stands down"):
+        hub.start()
+        hub.wait_for_unit("island-agent.service")
+        ${lib.optionalString (
+          clock != 1
+        ) ''hub.succeed("date -s @" + edge.succeed("date +%s").strip())''}
+        hub.succeed("mkdir -p /run/island-test && echo 203.0.113.1 > /run/island-test/address")
+        for machine, key, address, name in pair:
+            machine.wait_until_succeeds("ping -c1 -W1 10.20.0.1", timeout=300)
+            through_home(machine, key, address)
+        for machine, _, _, name in pair:
+            machine.wait_until_succeeds(f"ping -c1 -W2 {name}.island", timeout=60)
+        edge.wait_until_succeeds("journalctl -u island-coordinator | grep -q 'the edge stands down'", timeout=420)
+        edge.wait_until_fails("ss -Huln | grep -q ':75'", timeout=10)
+        for machine, _, _, name in pair:
+            machine.wait_until_succeeds(f"ping -c3 -W2 {name}.island", timeout=30)
+  '';
+
   machineLeaves = ''
     with subtest("a machine that stops taking part leaves its neighbours, and home still reaches it"):
         server.succeed("systemctl stop island-machine")
@@ -624,6 +711,54 @@ in
       setup
       (enrolled [ "alpha" ])
       natLinked
+    ];
+  };
+
+  # Home is switched off, and two members behind routers of their own go on through the edge.
+  island-standby-vm = pkgs.testers.runNixOSTest {
+    name = "island-standby";
+    nodes =
+      let
+        resolving = {
+          networking.nameservers = [ "127.0.0.1" ];
+          services.dnsmasq = {
+            enable = true;
+            settings = {
+              hostsdir = "/var/lib/island-names";
+              no-resolv = true;
+            };
+          };
+          systemd.tmpfiles.rules = [ "d /var/lib/island-names 0755 root root" ];
+        };
+      in
+      {
+        inherit (nodes) hub server;
+        edge = {
+          imports = [ nodes.edge ];
+          services.island.coordinator.standby = {
+            first = 7500;
+            last = 7599;
+          };
+        };
+        router = {
+          imports = [ nodes.router ];
+          networking.firewall.enable = lib.mkForce true;
+        };
+        far = farRouter;
+        alpha.imports = [
+          nodes.alpha
+          resolving
+        ];
+        delta.imports = [
+          farMember
+          resolving
+        ];
+      };
+    testScript = lib.concatStringsSep "\n" [
+      setup
+      apart
+      (enrolled [ "alpha" ])
+      standby
     ];
   };
 

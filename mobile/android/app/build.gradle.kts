@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("dev.flutter.flutter-gradle-plugin")
@@ -5,7 +7,7 @@ plugins {
 
 // Whose app it is (nix/app.nix); without the file, the public one.
 val identity =
-    java.util.Properties().apply {
+    Properties().apply {
         rootProject.file("identity.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
     }
 

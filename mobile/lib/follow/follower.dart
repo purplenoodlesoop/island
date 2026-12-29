@@ -32,6 +32,9 @@ final edgeRekeyed = Event<String>();
 final hubRekeyed = Event<String>();
 final fellowRekeyed = Event<({String publicKey, String key})>();
 final neighboursMet = Event<IList<Neighbour>>();
+
+/// The edge's doors to other members, by their keys.
+final doorsHeard = Event<IMap<String, int>>();
 final rosterHeard = Event<SignedRoster>();
 final directoryHeard = Event<SignedDirectory>();
 final edgeRosterHeard = Event<SignedRoster>();
@@ -407,6 +410,8 @@ final plan = Store<Plan?>.accum((ctx) {
         );
       }
     })
+    ..on(doorsHeard)
+        .set((doors) => ctx.current?.opened(doors, ctx.read(wallClock)()))
     ..on(directoryHeard).queue((signed) async* {
       final at = ctx.read(deployment);
       if (at == null) {
@@ -549,6 +554,7 @@ final plan = Store<Plan?>.accum((ctx) {
       final current = ctx.current;
       final next = current?.routed(handshakes, DateTime.now());
       noteHubBack(ctx, current, next);
+      noteStandby(ctx, current, next);
       yield (_) => next;
     })
     ..on(ladderDue)
@@ -561,6 +567,21 @@ final plan = Store<Plan?>.accum((ctx) {
     });
   return fresh();
 });
+
+void noteStandby(StoreAcc<Object?> ctx, Plan? before, Plan? after) {
+  if (after != null &&
+      after.doors.isNotEmpty &&
+      after.standby != (before?.standby ?? false)) {
+    note(
+      ctx,
+      "follow",
+      after.standby
+          ? "home is silent: neighbours through the edge, sealed, until it "
+                "answers"
+          : "home answers again: nothing goes through the edge",
+    );
+  }
+}
 
 void noteHubBack(StoreAcc<Object?> ctx, Plan? before, Plan? after) {
   if ((before?.hubLocal, after) case (final String local, final Plan next)

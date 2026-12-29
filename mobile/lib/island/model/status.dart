@@ -23,6 +23,7 @@ abstract class FellowStatus with _$FellowStatus {
     @Default(false) bool machine,
     @Default(false) bool paired,
     @Default(true) bool reachable,
+    @Default(false) bool throughEdge,
   }) = _FellowStatus;
 
   const FellowStatus._();
@@ -45,6 +46,7 @@ abstract class FellowStatus with _$FellowStatus {
         machine: message["machine"] == true,
         paired: message["paired"] == true,
         reachable: message["reachable"] != false,
+        throughEdge: message["throughEdge"] == true,
       ),
     _ => null,
   };
@@ -60,6 +62,7 @@ abstract class FellowStatus with _$FellowStatus {
     "machine": machine,
     "paired": paired,
     "reachable": reachable,
+    "throughEdge": throughEdge,
   };
 }
 
@@ -176,6 +179,7 @@ extension PlanMessage on Plan {
           publicKey: fellow.publicKey,
           direct: direct.contains(fellow.publicKey),
           online: listedFresh && listed.contains(fellow.publicKey),
+          throughEdge: throughEdge(fellow),
           endpoint: fellow.reach,
           heard: heard[fellow.publicKey] ?? 0,
           machine: fellow.machine,

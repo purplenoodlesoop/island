@@ -4,6 +4,10 @@ import "package:island/island/model/status.dart";
 
 extension LinkFacts on FellowStatus {
   List<String> facts([int fromHome = 0]) => switch (this) {
+    FellowStatus(direct: true, throughEdge: true) => [
+      "Through the edge, sealed",
+      heard.answer,
+    ],
     FellowStatus(direct: true, :final endpoint) => [
       "Direct",
       ?endpoint?.shown,

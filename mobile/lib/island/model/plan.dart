@@ -47,23 +47,29 @@ abstract class Fellow with _$Fellow {
     null => true,
   };
 
-  Fellow restarted(Iterable<String> own, DateTime now, {DateTime? left}) =>
-      copyWith(
-        trial: switch (Ladder.of(own, endpoint, candidates)) {
-          final Ladder ladder => Trial(ladder: ladder, index: 0, since: now),
-          null => null,
-        },
-        leftAt: left,
-      );
+  Ladder? _ladder(Iterable<String> own, String? door) => door == null
+      ? Ladder.of(own, endpoint, candidates)
+      : Ladder.past(own, candidates, door);
 
-  Fellow tried(Iterable<String> own, int handshake, DateTime now) => copyWith(
-    trial: Trial.step(
-      now,
-      handshake,
-      Ladder.of(own, endpoint, candidates),
-      trial,
-    ),
+  Fellow restarted(
+    Iterable<String> own,
+    DateTime now, {
+    DateTime? left,
+    String? door,
+  }) => copyWith(
+    trial: switch (_ladder(own, door)) {
+      final Ladder ladder => Trial(ladder: ladder, index: 0, since: now),
+      null => null,
+    },
+    leftAt: left,
   );
+
+  Fellow tried(
+    Iterable<String> own,
+    int handshake,
+    DateTime now, [
+    String? door,
+  ]) => copyWith(trial: Trial.step(now, handshake, _ladder(own, door), trial));
 }
 
 @freezed
@@ -79,6 +85,9 @@ abstract class Plan with _$Plan {
     @Default(ISetConst<String>({})) ISet<String> direct,
     @Default(false) bool hubFresh,
     @Default(false) bool hubSeen,
+    DateTime? hubLast,
+    @Default(false) bool standby,
+    @Default(IMapConst<String, int>({})) IMap<String, int> doors,
     @Default(IMapConst<String, int>({})) IMap<String, int> heard,
     @Default(IMapConst<String, int>({})) IMap<String, int> homeHeard,
     @Default(IListConst<Served>([])) IList<Served> services,
@@ -244,6 +253,70 @@ abstract class Plan with _$Plan {
       _hubLeft(local, now),
     _ => this,
   };
+
+  /// Whether home has not answered for three minutes, counted from the tunnel
+  /// coming up when it never did. Only then does the edge stand in for it,
+  /// whatever the edge says. A peer that is set again forgets its handshake,
+  /// so the last one is kept here.
+  DateTime? get _standbyFrom => switch ((hubLast, upAt)) {
+    (final DateTime last, final DateTime up) =>
+      (last.isAfter(up) ? last : up).add(freshFor),
+    (final DateTime? last, final DateTime? up) => (last ?? up)?.add(freshFor),
+  };
+
+  /// The edge's port behind which the neighbour is while home is silent, on the
+  /// address that the edge's own link has: the edge names no other.
+  String? door(String publicKey) => standby ? _door(publicKey) : null;
+
+  String? _door(String publicKey) =>
+      switch ((doors[publicKey], edge.endpoint)) {
+        (final int port, final String at) when port > 0 && port <= 65535 =>
+          "${at.substring(0, at.lastIndexOf(":"))}:$port",
+        _ => null,
+      };
+
+  bool throughEdge(Fellow fellow) =>
+      standby &&
+      fellow.reach != null &&
+      fellow.reach == _door(fellow.publicKey);
+
+  Plan opened(IMap<String, int> doors, DateTime now) => doors == this.doors
+      ? this
+      : copyWith(doors: doors)
+            ._left(
+              neighbours.where(
+                (fellow) =>
+                    throughEdge(fellow) &&
+                    doors[fellow.publicKey] != this.doors[fellow.publicKey],
+              ),
+              now,
+            )
+            .routed(heard.unlock, now);
+
+  /// Home answers again, or falls silent. The links through the edge end at
+  /// once when it does.
+  Plan _stood(bool silent, DateTime now) => silent == standby
+      ? this
+      : copyWith(standby: silent)._left(neighbours.where(throughEdge), now);
+
+  Plan _left(Iterable<Fellow> gone, DateTime now) {
+    final left = gone.map((fellow) => fellow.publicKey).toISet();
+    return copyWith(
+      neighbours: neighbours
+          .map(
+            (fellow) => left.contains(fellow.publicKey)
+                ? fellow.restarted(
+                    locals,
+                    now,
+                    left: now,
+                    door: door(fellow.publicKey),
+                  )
+                : fellow,
+          )
+          .toIList(),
+      direct: direct.removeAll(left),
+    );
+  }
 
   int get listenPort => 51820 + (int.tryParse(address.split(".").last) ?? 0);
 
@@ -440,9 +513,14 @@ abstract class Plan with _$Plan {
         neighbours: neighbours
             .map(
               (fellow) => gone.contains(fellow.publicKey)
-                  ? fellow.restarted(own, now, left: now)
+                  ? fellow.restarted(
+                      own,
+                      now,
+                      left: now,
+                      door: door(fellow.publicKey),
+                    )
                   : back.contains(fellow.publicKey)
-                  ? fellow.restarted(own, now)
+                  ? fellow.restarted(own, now, door: door(fellow.publicKey))
                   : fellow,
             )
             .toIList(),
@@ -523,11 +601,26 @@ abstract class Plan with _$Plan {
     );
   }
 
-  Plan routed(Map<String, int> handshakes, DateTime now) => copyWith(
+  Plan routed(Map<String, int> handshakes, DateTime now) {
+    final home = handshakes[hub.publicKey] ?? 0;
+    final last = home > 0 ? DateTime.fromMillisecondsSinceEpoch(home) : hubLast;
+    final heard = copyWith(hubLast: last);
+    final from = heard._standbyFrom;
+    return heard
+        ._stood(from != null && !now.isBefore(from), now)
+        ._routed(handshakes, now);
+  }
+
+  Plan _routed(Map<String, int> handshakes, DateTime now) => copyWith(
     neighbours: neighbours
         .map(
           (fellow) => fellow.presharedKey.wireGuardKey
-              ? fellow.tried(locals, handshakes[fellow.publicKey] ?? 0, now)
+              ? fellow.tried(
+                  locals,
+                  handshakes[fellow.publicKey] ?? 0,
+                  now,
+                  door(fellow.publicKey),
+                )
               : fellow,
         )
         .toIList(),
@@ -550,8 +643,8 @@ abstract class Plan with _$Plan {
   Iterable<Fellow> get paired => neighbours.where(
     (fellow) =>
         fellow.presharedKey.wireGuardKey &&
-        listedFresh &&
-        listed.contains(fellow.publicKey),
+        (listedFresh && listed.contains(fellow.publicKey) ||
+            door(fellow.publicKey) != null),
   );
 
   static const hubLocalFor = Duration(seconds: 150);
@@ -568,6 +661,7 @@ abstract class Plan with _$Plan {
   DateTime? ladderDue(DateTime now) =>
       [
         hubDue(now),
+        if (!standby && doors.isNotEmpty) _standbyFrom,
         ...neighbours
             .where((fellow) => fellow.presharedKey.wireGuardKey)
             .map(

@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$FellowStatus {
 
- String get name; String get address; String get publicKey; bool get direct; bool get online; String? get endpoint; int get heard; bool get machine; bool get paired; bool get reachable;
+ String get name; String get address; String get publicKey; bool get direct; bool get online; String? get endpoint; int get heard; bool get machine; bool get paired; bool get reachable; bool get throughEdge;
 /// Create a copy of FellowStatus
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $FellowStatusCopyWith<FellowStatus> get copyWith => _$FellowStatusCopyWithImpl<F
 @override
 bool operator ==(Object other) {
   final _this = this as FellowStatus;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FellowStatus&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.address, _this.address) || other.address == _this.address)&&(identical(other.publicKey, _this.publicKey) || other.publicKey == _this.publicKey)&&(identical(other.direct, _this.direct) || other.direct == _this.direct)&&(identical(other.online, _this.online) || other.online == _this.online)&&(identical(other.endpoint, _this.endpoint) || other.endpoint == _this.endpoint)&&(identical(other.heard, _this.heard) || other.heard == _this.heard)&&(identical(other.machine, _this.machine) || other.machine == _this.machine)&&(identical(other.paired, _this.paired) || other.paired == _this.paired)&&(identical(other.reachable, _this.reachable) || other.reachable == _this.reachable));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is FellowStatus&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.address, _this.address) || other.address == _this.address)&&(identical(other.publicKey, _this.publicKey) || other.publicKey == _this.publicKey)&&(identical(other.direct, _this.direct) || other.direct == _this.direct)&&(identical(other.online, _this.online) || other.online == _this.online)&&(identical(other.endpoint, _this.endpoint) || other.endpoint == _this.endpoint)&&(identical(other.heard, _this.heard) || other.heard == _this.heard)&&(identical(other.machine, _this.machine) || other.machine == _this.machine)&&(identical(other.paired, _this.paired) || other.paired == _this.paired)&&(identical(other.reachable, _this.reachable) || other.reachable == _this.reachable)&&(identical(other.throughEdge, _this.throughEdge) || other.throughEdge == _this.throughEdge));
 }
 
 
 @override
 int get hashCode {
   final _this = this as FellowStatus;
-  return Object.hash(runtimeType,_this.name,_this.address,_this.publicKey,_this.direct,_this.online,_this.endpoint,_this.heard,_this.machine,_this.paired,_this.reachable);
+  return Object.hash(runtimeType,_this.name,_this.address,_this.publicKey,_this.direct,_this.online,_this.endpoint,_this.heard,_this.machine,_this.paired,_this.reachable,_this.throughEdge);
 }
 
 @override
 String toString() {
   final _this = this as FellowStatus;
-  return 'FellowStatus(name: ${_this.name}, address: ${_this.address}, publicKey: ${_this.publicKey}, direct: ${_this.direct}, online: ${_this.online}, endpoint: ${_this.endpoint}, heard: ${_this.heard}, machine: ${_this.machine}, paired: ${_this.paired}, reachable: ${_this.reachable})';
+  return 'FellowStatus(name: ${_this.name}, address: ${_this.address}, publicKey: ${_this.publicKey}, direct: ${_this.direct}, online: ${_this.online}, endpoint: ${_this.endpoint}, heard: ${_this.heard}, machine: ${_this.machine}, paired: ${_this.paired}, reachable: ${_this.reachable}, throughEdge: ${_this.throughEdge})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $FellowStatusCopyWith<$Res>  {
   factory $FellowStatusCopyWith(FellowStatus value, $Res Function(FellowStatus) _then) = _$FellowStatusCopyWithImpl;
 @useResult
 $Res call({
- String name, String address, String publicKey, bool direct, bool online, String? endpoint, int heard, bool machine, bool paired, bool reachable
+ String name, String address, String publicKey, bool direct, bool online, String? endpoint, int heard, bool machine, bool paired, bool reachable, bool throughEdge
 });
 
 
@@ -68,7 +68,7 @@ class _$FellowStatusCopyWithImpl<$Res>
 
 /// Create a copy of FellowStatus
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? address = null,Object? publicKey = null,Object? direct = null,Object? online = null,Object? endpoint = freezed,Object? heard = null,Object? machine = null,Object? paired = null,Object? reachable = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? address = null,Object? publicKey = null,Object? direct = null,Object? online = null,Object? endpoint = freezed,Object? heard = null,Object? machine = null,Object? paired = null,Object? reachable = null,Object? throughEdge = null,}) {
   return _then(FellowStatus(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,address: null == address ? _self.address : address // ignore: cast_nullable_to_non_nullable
@@ -80,6 +80,7 @@ as String?,heard: null == heard ? _self.heard : heard // ignore: cast_nullable_t
 as int,machine: null == machine ? _self.machine : machine // ignore: cast_nullable_to_non_nullable
 as bool,paired: null == paired ? _self.paired : paired // ignore: cast_nullable_to_non_nullable
 as bool,reachable: null == reachable ? _self.reachable : reachable // ignore: cast_nullable_to_non_nullable
+as bool,throughEdge: null == throughEdge ? _self.throughEdge : throughEdge // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -165,10 +166,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  String address,  String publicKey,  bool direct,  bool online,  String? endpoint,  int heard,  bool machine,  bool paired,  bool reachable)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  String address,  String publicKey,  bool direct,  bool online,  String? endpoint,  int heard,  bool machine,  bool paired,  bool reachable,  bool throughEdge)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _FellowStatus() when $default != null:
-return $default(_that.name,_that.address,_that.publicKey,_that.direct,_that.online,_that.endpoint,_that.heard,_that.machine,_that.paired,_that.reachable);case _:
+return $default(_that.name,_that.address,_that.publicKey,_that.direct,_that.online,_that.endpoint,_that.heard,_that.machine,_that.paired,_that.reachable,_that.throughEdge);case _:
   return orElse();
 
 }
@@ -186,10 +187,10 @@ return $default(_that.name,_that.address,_that.publicKey,_that.direct,_that.onli
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  String address,  String publicKey,  bool direct,  bool online,  String? endpoint,  int heard,  bool machine,  bool paired,  bool reachable)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  String address,  String publicKey,  bool direct,  bool online,  String? endpoint,  int heard,  bool machine,  bool paired,  bool reachable,  bool throughEdge)  $default,) {final _that = this;
 switch (_that) {
 case _FellowStatus():
-return $default(_that.name,_that.address,_that.publicKey,_that.direct,_that.online,_that.endpoint,_that.heard,_that.machine,_that.paired,_that.reachable);case _:
+return $default(_that.name,_that.address,_that.publicKey,_that.direct,_that.online,_that.endpoint,_that.heard,_that.machine,_that.paired,_that.reachable,_that.throughEdge);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -206,10 +207,10 @@ return $default(_that.name,_that.address,_that.publicKey,_that.direct,_that.onli
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  String address,  String publicKey,  bool direct,  bool online,  String? endpoint,  int heard,  bool machine,  bool paired,  bool reachable)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  String address,  String publicKey,  bool direct,  bool online,  String? endpoint,  int heard,  bool machine,  bool paired,  bool reachable,  bool throughEdge)?  $default,) {final _that = this;
 switch (_that) {
 case _FellowStatus() when $default != null:
-return $default(_that.name,_that.address,_that.publicKey,_that.direct,_that.online,_that.endpoint,_that.heard,_that.machine,_that.paired,_that.reachable);case _:
+return $default(_that.name,_that.address,_that.publicKey,_that.direct,_that.online,_that.endpoint,_that.heard,_that.machine,_that.paired,_that.reachable,_that.throughEdge);case _:
   return null;
 
 }
@@ -221,7 +222,7 @@ return $default(_that.name,_that.address,_that.publicKey,_that.direct,_that.onli
 
 
 class _FellowStatus extends FellowStatus {
-  const _FellowStatus({required this.name, required this.address, required this.publicKey, required this.direct, this.online = false, this.endpoint, this.heard = 0, this.machine = false, this.paired = false, this.reachable = true}): super._();
+  const _FellowStatus({required this.name, required this.address, required this.publicKey, required this.direct, this.online = false, this.endpoint, this.heard = 0, this.machine = false, this.paired = false, this.reachable = true, this.throughEdge = false}): super._();
   
 
 @override final  String name;
@@ -234,6 +235,7 @@ class _FellowStatus extends FellowStatus {
 @override@JsonKey() final  bool machine;
 @override@JsonKey() final  bool paired;
 @override@JsonKey() final  bool reachable;
+@override@JsonKey() final  bool throughEdge;
 
 /// Create a copy of FellowStatus
 /// with the given fields replaced by the non-null parameter values.
@@ -245,18 +247,18 @@ _$FellowStatusCopyWith<_FellowStatus> get copyWith => __$FellowStatusCopyWithImp
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _FellowStatus&&(identical(other.name, name) || other.name == name)&&(identical(other.address, address) || other.address == address)&&(identical(other.publicKey, publicKey) || other.publicKey == publicKey)&&(identical(other.direct, direct) || other.direct == direct)&&(identical(other.online, online) || other.online == online)&&(identical(other.endpoint, endpoint) || other.endpoint == endpoint)&&(identical(other.heard, heard) || other.heard == heard)&&(identical(other.machine, machine) || other.machine == machine)&&(identical(other.paired, paired) || other.paired == paired)&&(identical(other.reachable, reachable) || other.reachable == reachable));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _FellowStatus&&(identical(other.name, name) || other.name == name)&&(identical(other.address, address) || other.address == address)&&(identical(other.publicKey, publicKey) || other.publicKey == publicKey)&&(identical(other.direct, direct) || other.direct == direct)&&(identical(other.online, online) || other.online == online)&&(identical(other.endpoint, endpoint) || other.endpoint == endpoint)&&(identical(other.heard, heard) || other.heard == heard)&&(identical(other.machine, machine) || other.machine == machine)&&(identical(other.paired, paired) || other.paired == paired)&&(identical(other.reachable, reachable) || other.reachable == reachable)&&(identical(other.throughEdge, throughEdge) || other.throughEdge == throughEdge));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,name,address,publicKey,direct,online,endpoint,heard,machine,paired,reachable);
+    return Object.hash(runtimeType,name,address,publicKey,direct,online,endpoint,heard,machine,paired,reachable,throughEdge);
 }
 
 @override
 String toString() {
-    return 'FellowStatus(name: $name, address: $address, publicKey: $publicKey, direct: $direct, online: $online, endpoint: $endpoint, heard: $heard, machine: $machine, paired: $paired, reachable: $reachable)';
+    return 'FellowStatus(name: $name, address: $address, publicKey: $publicKey, direct: $direct, online: $online, endpoint: $endpoint, heard: $heard, machine: $machine, paired: $paired, reachable: $reachable, throughEdge: $throughEdge)';
 }
 
 
@@ -267,7 +269,7 @@ abstract mixin class _$FellowStatusCopyWith<$Res> implements $FellowStatusCopyWi
   factory _$FellowStatusCopyWith(_FellowStatus value, $Res Function(_FellowStatus) _then) = __$FellowStatusCopyWithImpl;
 @override @useResult
 $Res call({
- String name, String address, String publicKey, bool direct, bool online, String? endpoint, int heard, bool machine, bool paired, bool reachable
+ String name, String address, String publicKey, bool direct, bool online, String? endpoint, int heard, bool machine, bool paired, bool reachable, bool throughEdge
 });
 
 
@@ -284,7 +286,7 @@ class __$FellowStatusCopyWithImpl<$Res>
 
 /// Create a copy of FellowStatus
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? address = null,Object? publicKey = null,Object? direct = null,Object? online = null,Object? endpoint = freezed,Object? heard = null,Object? machine = null,Object? paired = null,Object? reachable = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? address = null,Object? publicKey = null,Object? direct = null,Object? online = null,Object? endpoint = freezed,Object? heard = null,Object? machine = null,Object? paired = null,Object? reachable = null,Object? throughEdge = null,}) {
   return _then(_FellowStatus(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,address: null == address ? _self.address : address // ignore: cast_nullable_to_non_nullable
@@ -296,6 +298,7 @@ as String?,heard: null == heard ? _self.heard : heard // ignore: cast_nullable_t
 as int,machine: null == machine ? _self.machine : machine // ignore: cast_nullable_to_non_nullable
 as bool,paired: null == paired ? _self.paired : paired // ignore: cast_nullable_to_non_nullable
 as bool,reachable: null == reachable ? _self.reachable : reachable // ignore: cast_nullable_to_non_nullable
+as bool,throughEdge: null == throughEdge ? _self.throughEdge : throughEdge // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }

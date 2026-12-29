@@ -41,6 +41,28 @@ abstract class Ladder with _$Ladder {
           );
   }
 
+  /// While home is silent, a neighbour is looked for on this network and then
+  /// behind the edge's door to it, where both ends rest and so meet.
+  factory Ladder.past(
+    Iterable<String> own,
+    Iterable<String> candidates,
+    String door,
+  ) {
+    final mine = addresses(own);
+    bool isOwn(String candidate) => mine.any(
+      (address) => address.address == candidate.endpointHost?.address,
+    );
+    return Ladder(
+      tries: {
+        ...candidates.where(
+          (candidate) => reaches(mine, candidate) && !isOwn(candidate),
+        ),
+        door,
+      }.toIList(),
+      rest: door,
+    );
+  }
+
   static String? observed(String? endpoint, Iterable<String> candidates) =>
       switch (endpoint) {
         final String seen when seen.lan && !candidates.any(seen.same) => null,

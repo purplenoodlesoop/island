@@ -90,6 +90,11 @@ final streams = Store<void>.accum((ctx) {
               edgeRosterHeard(ctx, response.roster);
             }
             neighboursMet(ctx, response.neighbours.toIList());
+            doorsHeard(
+              ctx,
+              {for (final door in response.doors) door.publicKey: door.port}
+                  .lock,
+            );
             if (response.offers.isNotEmpty) {
               pairsOffered(ctx, response.offers.toIList());
             }

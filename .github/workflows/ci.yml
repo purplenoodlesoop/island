@@ -18,13 +18,13 @@ concurrency:
 
 jobs:
   check:
-    uses: purplenoodlesoop/core-flake/.github/workflows/check.yml@7157be1b0a8612863855d2ef44423f3369aa03e2
+    uses: purplenoodlesoop/core-flake/.github/workflows/check.yml@35e70386a2d9a436c6fddcfec42eadc430776fd1
     with:
       parts: '["app","app-apk","backend-neighbours","backend-release-1","backend-release-2","backend-release-3","backend-release-4","backend-release-5","backend-release-6","backend-steps","checks","island-bundle-vm","island-changes-vm","island-drain-vm","island-lan-dialled-vm","island-lan-direct-vm","island-lan-machine-vm","island-nat-direct-vm","island-ssh-vm","island-standby-vm","island-tunneld-vm","island-vm"]'
       minutes: 45
 
   bundles:
-    uses: purplenoodlesoop/core-flake/.github/workflows/elsewhere.yml@7157be1b0a8612863855d2ef44423f3369aa03e2
+    uses: purplenoodlesoop/core-flake/.github/workflows/elsewhere.yml@35e70386a2d9a436c6fddcfec42eadc430776fd1
     with:
       name: bundles
       machine: ubuntu-24.04-arm
@@ -36,10 +36,10 @@ jobs:
     concurrency: release-published
     permissions:
       contents: write
-    uses: purplenoodlesoop/core-flake/.github/workflows/release.yml@7157be1b0a8612863855d2ef44423f3369aa03e2
+    uses: purplenoodlesoop/core-flake/.github/workflows/release.yml@35e70386a2d9a436c6fddcfec42eadc430776fd1
     with:
       name: published
       systems: '["aarch64-darwin","aarch64-linux","x86_64-linux"]'
     secrets:
-      SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
-      SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+      SIGNING_KEYSTORE: ${{ secrets.ISLAND_KEYSTORE_BASE64 }}
+      SIGNING_PASSWORD: ${{ secrets.ISLAND_KEYSTORE_PASSWORD }}

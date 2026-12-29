@@ -25,10 +25,16 @@
         ./nix/website.nix
       ];
       nixos = ./nixos/module.nix;
-      ci.branches = [
-        "ticket-*"
-        "proof-*"
-      ];
+      ci = {
+        branches = [
+          "ticket-*"
+          "proof-*"
+        ];
+        signing = {
+          keystore = "ISLAND_KEYSTORE_BASE64";
+          password = "ISLAND_KEYSTORE_PASSWORD";
+        };
+      };
       flake = {
         # What another implementation needs too.
         lib = {

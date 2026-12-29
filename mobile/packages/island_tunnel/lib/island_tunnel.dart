@@ -118,7 +118,9 @@ abstract interface class TunnelSystem {
 
   Future<void> log(String category, String message, {bool error = false});
 
-  Future<String> readLog();
+  /// The log, or more than what came [since] then: a platform may leave out what
+  /// is older.
+  Future<String> readLog({DateTime? since});
 
   Future<String?> lastError();
 }
@@ -290,8 +292,8 @@ final class IslandTunnel {
         _ => const {"missing": "termux"},
       };
 
-  Future<String> readLog() async => switch (platform) {
-    final TunnelSystem system => await system.readLog(),
+  Future<String> readLog({DateTime? since}) async => switch (platform) {
+    final TunnelSystem system => await system.readLog(since: since),
     _ => "",
   };
 

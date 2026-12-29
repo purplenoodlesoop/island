@@ -85,8 +85,8 @@ final logShipping = Store<String?>.accum((ctx) {
       if (ctx.read(held) case HeldMember(:final privateKey)) {
         try {
           final shipper = Shipper(tunnel(ctx), own, privateKey);
-          final log = await tunnel(ctx).readLog();
           final kept = await keeper(ctx).shipped();
+          final log = await tunnel(ctx).readLog(since: kept?.from);
           final batches = await Shipped.pending(log, kept);
           await batches.fold<Future<Shipped?>>(Future.value(kept), (
             previous,

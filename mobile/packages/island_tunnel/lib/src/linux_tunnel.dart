@@ -279,7 +279,7 @@ final class IslandTunnelLinux
   }
 
   @override
-  Future<String> readLog() async {
+  Future<String> readLog({DateTime? since}) async {
     try {
       return (await _call("readLog"))["text"] as String? ?? "";
     } on PlatformException {

@@ -153,10 +153,15 @@ public class IslandTunnelPlugin: NSObject, FlutterPlugin {
         case "lastError":
             Task { result(await self.lastError()) }
         case "readLog":
+            let since = ((call.arguments as? [String: Any])?["since"] as? NSNumber)
+                .map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
             Task {
                 let tunnel = await self.tunnelLog()
-                DispatchQueue.global(qos: .userInitiated).async {
-                    let text = IslandLog.merged(IslandLog.read(), tunnel)
+                DispatchQueue.global(qos: .utility).async {
+                    let text = IslandLog.merged(
+                        IslandLog.tail(IslandLog.read(), since: since),
+                        IslandLog.tail(tunnel, since: since)
+                    )
                     DispatchQueue.main.async { result(text) }
                 }
             }

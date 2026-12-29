@@ -270,9 +270,12 @@ final class ChannelTunnel
   }
 
   @override
-  Future<String> readLog() async {
+  Future<String> readLog({DateTime? since}) async {
     try {
-      return await _channel.invokeMethod<String>("readLog") ?? "";
+      return await _channel.invokeMethod<String>("readLog", {
+            "since": ?since?.millisecondsSinceEpoch,
+          }) ??
+          "";
     } on MissingPluginException {
       return "";
     }

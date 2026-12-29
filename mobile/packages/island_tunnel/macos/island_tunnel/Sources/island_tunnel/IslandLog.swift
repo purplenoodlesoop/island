@@ -72,6 +72,30 @@ enum IslandLog {
         }
     }
 
+    /// The end of a log, from the first line that is not older than `since` on. It reads backwards and
+    /// so only that end: reading the date of every line of a full log takes more than a second, and
+    /// the log is shipped after each burst of lines.
+    static func tail(_ text: String, since: Date?) -> String {
+        guard let since else {
+            return text
+        }
+        let bytes = text.utf8
+        var start = bytes.endIndex
+        var end = bytes.endIndex
+        while end > bytes.startIndex {
+            let before = bytes.index(before: end)
+            let first = bytes[..<before].lastIndex(of: 10).map { bytes.index(after: $0) } ?? bytes.startIndex
+            if let space = bytes[first..<end].firstIndex(of: 32), let at = stamp.date(from: String(text[first..<space])) {
+                guard at >= since else {
+                    break
+                }
+                start = first
+            }
+            end = first
+        }
+        return String(text[start...])
+    }
+
     static func merged(_ own: String, _ tunnel: String) -> String {
         guard !tunnel.isEmpty else {
             return own

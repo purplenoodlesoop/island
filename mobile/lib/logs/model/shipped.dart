@@ -31,6 +31,31 @@ abstract class Shipped with _$Shipped {
   static DateTime? stampOf(String line) =>
       DateTime.tryParse(line.split(" ").first)?.toUtc();
 
+  /// A clock that is set back a little loses no line.
+  static const slack = Duration(minutes: 10);
+
+  /// Nothing before this is still to be sent.
+  DateTime get from => at.subtract(slack);
+
+  /// The end of the log, from the first line that is not older than [since] on.
+  /// It reads backwards and so only that end: a log is shipped after each burst
+  /// of lines, and has tens of thousands of them.
+  static String tail(String log, DateTime since) {
+    var start = log.length;
+    var end = log.length;
+    while (end > 0) {
+      final first = end < 2 ? 0 : log.lastIndexOf("\n", end - 2) + 1;
+      if (stampOf(log.substring(first, end)) case final DateTime at) {
+        if (at.isBefore(since)) {
+          break;
+        }
+        start = first;
+      }
+      end = first;
+    }
+    return log.substring(start);
+  }
+
   static IList<Stamped> stamped(String log) => log
       .split("\n")
       .where((line) => line.trim().isNotEmpty)
@@ -48,7 +73,9 @@ abstract class Shipped with _$Shipped {
       Isolate.run(() => batches(unsent(log, shipped)));
 
   static IList<String> unsent(String log, Shipped? shipped) => [
-    for (final entry in stamped(log))
+    for (final entry in stamped(
+      shipped == null ? log : tail(log, shipped.from),
+    ))
       if (shipped == null || shipped._before(entry)) entry.line,
   ].toIList();
 

@@ -814,6 +814,27 @@ final applied = Store<Applied>.accum((ctx) {
     applyAsked(ctx);
   }
 
+  // A tunnel that runs is back, whichever configuration it was started with: by
+  // the time that it is read the plan may have moved on, since it has just
+  // forgotten whom it reached directly, and that a newer one is applied is seen
+  // to elsewhere.
+  void back() {
+    if (attempts == 0) {
+      return;
+    }
+    note(
+      ctx,
+      "follow",
+      "the tunnel is back after $attempts "
+          "${attempts == 1 ? "attempt" : "attempts"}",
+    );
+    attempts = 0;
+    starting = false;
+    settled();
+    restarting();
+    tunnelStarted(ctx);
+  }
+
   Stream<Edit<Applied>> retried(Object? _) async* {
     spent = false;
     final config = ctx.read(plan)?.config;
@@ -869,6 +890,12 @@ final applied = Store<Applied>.accum((ctx) {
     })
     ..on(networkChanged).drop(retried)
     ..on(systemRead).drop(retried)
+    ..on(systemRead).queue((read) async* {
+      if (read.state == TunnelState.connected &&
+          await tunnel(ctx).running() != null) {
+        back();
+      }
+    })
     ..on(deviceWoke).drop(retried)
     ..on(tunnelRead).drop((running) async* {
       spent = false;
@@ -876,24 +903,10 @@ final applied = Store<Applied>.accum((ctx) {
       if (!ctx.read(active) || config == null) {
         return;
       }
-      if (running.digest == config.digest) {
-        if (attempts > 0) {
-          note(
-            ctx,
-            "follow",
-            "the tunnel is back after $attempts "
-                "${attempts == 1 ? "attempt" : "attempts"}",
-          );
-          attempts = 0;
-          starting = false;
-          settled();
-          restarting();
-          tunnelStarted(ctx);
-        }
-        return;
-      }
       if (running.digest != null) {
-        if (running.digest != ctx.current.config?.digest) {
+        back();
+        if (running.digest != config.digest &&
+            running.digest != ctx.current.config?.digest) {
           note(
             ctx,
             "follow",

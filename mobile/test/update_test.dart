@@ -119,6 +119,18 @@ void main() {
     expect(mac.free, isFalse);
   });
 
+  testWidgets("a tunnel that does not come up holds an update back only for as "
+      "long as it is tried", (tester) async {
+    final mac = _Mac();
+    for (var attempt = 1; attempt < 4; attempt++) {
+      _statusSet(mac.scope, _on.copyWith(starting: true, attempt: attempt));
+      await tester.pump(const Duration(minutes: 1));
+      expect(mac.free, isFalse);
+    }
+    await tester.pump(calm);
+    expect(mac.free, isTrue);
+  });
+
   testWidgets("handshakes and fresh keys do not hold an update back", (
     tester,
   ) async {

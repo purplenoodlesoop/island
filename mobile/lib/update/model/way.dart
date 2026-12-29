@@ -53,9 +53,11 @@ abstract class Way with _$Way {
     };
   }
 
+  /// Whether something is under way that ends by itself. A tunnel that is
+  /// being started again is not such a thing: it may never come up, and each
+  /// attempt is another way already.
   bool get moving =>
       turning ||
-      starting ||
       extension == ExtensionPhase.activating ||
       tunnel == TunnelState.connecting ||
       tunnel == TunnelState.disconnecting;

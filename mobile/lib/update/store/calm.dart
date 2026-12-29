@@ -1,7 +1,11 @@
 import "dart:async";
 
 import "package:caffeine/caffeine.dart";
+import "package:island/follow/follower.dart";
+import "package:island/follow/keys.dart";
 import "package:island/follow/local.dart";
+import "package:island/island/model/plan.dart";
+import "package:island/island/model/status.dart";
 import "package:island/island/store/extension.dart";
 import "package:island/island/store/following.dart";
 import "package:island/island/store/sampler.dart";
@@ -16,6 +20,21 @@ final way = Store<Way>.derive(
     tunnel: system(ctx),
     extension: systemExtension(ctx)?.phase,
   ),
+);
+
+/// The same for the service of the tunnel on Android, which may run for days
+/// with no app beside it and is told of its own state by nobody.
+final wayInService = Store<Way>.derive(
+  (ctx) => Way.of(switch (plan(ctx)) {
+    final Plan now => Status.fromMessage(
+      now.message(
+        failure: applied(ctx).failure,
+        pairing: pairing(ctx),
+        restart: restart(ctx),
+      ),
+    ),
+    null => const Status.stopped(),
+  }),
 );
 
 final _busy = Store<bool>.derive(

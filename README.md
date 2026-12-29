@@ -380,11 +380,11 @@ makes the new one, and keeps its keys, membership and lock key.
 ### Releasing an update
 
 The apps on Android and the Mac update themselves with
-[molt](https://github.com/purplenoodlesoop/molt): an open app listens to the push
-service at `updates.yakov.codes`, which tells it of a document signed with two keys,
-Ed25519 and ML-DSA-65, and it installs nothing that such a document does not name.
-The keys are on the releaser's Mac and never in the CI, so
-an update goes out in this order:
+[molt](https://github.com/purplenoodlesoop/molt): an open app, and on Android the
+service that holds the tunnel, listens to the push service at `updates.yakov.codes`,
+which tells it of a document signed with two keys, Ed25519 and ML-DSA-65, and it
+installs nothing that such a document does not name. The keys are on the releaser's
+Mac and never in the CI, so an update goes out in this order:
 
 1. push the tag; the CI builds the release with the signed APK;
 2. `nix run .#macos-release`, from the same commit;
@@ -394,10 +394,13 @@ an update goes out in this order:
    Running it again does no harm, and with a folder instead of the release it shows
    what it would put there and tells nobody.
 
-Until the third step no app sees the new release, and right after it all open ones do.
-Apps up to 0.5.1 look for the documents beside the release every half hour instead, so
-they go on being uploaded there. A tag such as `v0.6.0-rc.1` is
-never the newest release, so it reaches nobody by itself.
+Until the third step no app sees the new release, and right after it all open ones
+do. Nobody has to tap: a Mac takes it once it was left alone for ten minutes, and a
+phone with Android 12 or later once island is not on its screen. A phone has to allow
+island to install apps once, which it asks for at the first tap on "Update to". Apps
+up to 0.5.1 look for the documents beside the release every half hour instead, so
+they go on being uploaded there. A tag such as `v0.6.0-rc.1` is never the newest
+release, so it reaches nobody by itself.
 
 | Path | What it is |
 | --- | --- |

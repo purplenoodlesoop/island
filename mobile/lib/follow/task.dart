@@ -13,7 +13,9 @@ import "package:island/island/model/status.dart";
 import "package:island/island/store/sampler.dart";
 import "package:island/logs/store/shipping.dart";
 import "package:island/ssh/store/ssh_store.dart";
+import "package:island/update/store/updating.dart";
 import "package:island_tunnel/island_tunnel.dart";
+import "package:molt/molt.dart";
 
 @pragma("vm:entry-point")
 void followTask() {
@@ -22,7 +24,7 @@ void followTask() {
 }
 
 class FollowTask extends TaskHandler {
-  final _scope = Scope();
+  final _scope = Scope(overrides: updatesItself ? updatesInService : {});
   final _shown = <StreamSubscription<Object?>>[];
 
   @override
@@ -59,6 +61,9 @@ class FollowTask extends TaskHandler {
     ]);
     activeSet(_scope, true);
     followStarted(_scope);
+    if (updatesItself) {
+      _scope.read(update);
+    }
   }
 
   @override

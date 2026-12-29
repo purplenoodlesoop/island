@@ -3,6 +3,7 @@ import "dart:io";
 import "dart:typed_data";
 
 import "package:caffeine/caffeine.dart";
+import "package:island/members/store/proposal.dart";
 import "package:island/update/store/calm.dart";
 import "package:molt/molt.dart";
 
@@ -54,21 +55,35 @@ class CalmInstaller extends Installer {
 /// How long somebody who tapped waits for calm.
 const _patience = Duration(minutes: 2);
 
+/// An update ends the tunnel for a moment, so it comes unasked only while
+/// nothing about the connection moves.
 Set<StoreOverride> get updates => {
-  updateFeed.overrideWith(
-    Store.accum(
-      (_) => Feed(
-        push: Uri.parse("$updateLine/${Platform.operatingSystem}"),
-        files: Uri.parse(updateFiles),
-      ),
-    ),
-  ),
-  if (Platform.isMacOS) ...onAMac,
+  _feed,
+  if (Platform.isMacOS) ...onAMac else updateFree.overrideWith(calm),
   update,
 };
 
+/// For the service of the tunnel on Android, which hears of a release also when
+/// the app was not opened for days. Of the two one alone installs it.
+Set<StoreOverride> get updatesInService => {
+  _feed,
+  updateFree.overrideWith(calm),
+  way.overrideWith(wayInService),
+  actionRunning.overrideWith(Store.accum((_) => false)),
+};
+
+StoreOverride get _feed => updateFeed.overrideWith(
+  Store.accum(
+    (_) => Feed(
+      push: Uri.parse("$updateLine/${Platform.operatingSystem}"),
+      files: Uri.parse(updateFiles),
+    ),
+  ),
+);
+
 /// The app holds the Mac's tunnel, and its successor replaces the network
-/// extension: it changes places only while nothing about the connection moves.
+/// extension: it changes places only while nothing about the connection moves,
+/// for which somebody who tapped waits too.
 Set<StoreOverride> get onAMac => {
   updateFree.overrideWith(calm),
   updateInstaller.overrideWith(

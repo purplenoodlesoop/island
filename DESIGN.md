@@ -921,22 +921,28 @@ program with nothing but the library holds 223 KiB of heap, with today's Go 202,
     scanner is the plugin's own: GStreamer from `v4l2src` into zbar, with a
     live preview drawn as a Flutter texture.
   - No store for any of them.
-- **Updates** come through molt, on Android and the Mac. What the app pins and what
-  a hostile server can do about it is in molt's README; an island's edge has no part
-  in it. While the app is open it holds one connection to a push service, which
-  tells it of a release at once; nothing is asked at intervals. The connection does
-  not go through the tunnel and names no device: the service sees the address that
-  listens, as GitHub does when the file is downloaded. On Android a tap installs the
-  update. On the Mac it installs by itself once nobody has touched the Mac for ten
-  minutes, or at once after a tap on "Relaunch to update". The app's successor also
-  replaces the network extension, which ends the tunnel for a moment, so neither
-  happens while the connection moves: while it is turned on or off, while the tunnel
-  or the extension starts, or within two minutes (after a tap ten seconds) of a change
-  of the network, a wake, or a change of where home and the neighbours are reached. A
-  connection that has been down unchanged for as long does not hold an update back,
-  since the update may be what mends it. This holds before the download and is asked
-  again before the app is replaced. The new app finds the switch as it was: when it was
-  on, it asks macOS to activate its own extension in the place of the old one, as at
+- **Updates** come through molt, on Android and the Mac. What the app pins and
+  what a hostile server can do about it is in molt's README; an island's edge has
+  no part in it. While the app is open it holds one connection to a push service,
+  which tells it of a release at once; nothing is asked at intervals. The
+  connection does not go through the tunnel and names no device: the service sees
+  the address that listens, as GitHub does when the file is downloaded. On
+  Android 12 and later the update installs by itself once no screen of the app is
+  open, and before that after a tap. The service that holds the tunnel listens
+  too, since the app may not be opened for days; of the two one alone installs.
+  Android then tells the new version that it is there, and the service starts and
+  brings the tunnel up again unless the owner had turned it off. On the Mac it
+  installs by itself once nobody has touched the Mac for ten minutes, or at once
+  after a tap on "Relaunch to update". The app's successor ends the tunnel for a
+  moment, and on the Mac it replaces the network extension too, so nothing is
+  installed unasked while the connection moves, nor after a tap on the Mac: while
+  it is turned on or off, while the tunnel or the extension starts, or within two
+  minutes (after a tap ten seconds) of a change of the network, a wake, or a
+  change of where home and the neighbours are reached. A connection that has been
+  down unchanged for as long does not hold an update back, since the update may
+  be what mends it. This holds before the download and is asked again before the
+  app is replaced. The new app finds the switch as it was: when it was on, it
+  asks macOS to activate its own extension in the place of the old one, as at
   every start, and starts the tunnel.
 
 ## SSH on machines and devices

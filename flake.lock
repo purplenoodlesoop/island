@@ -45,11 +45,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798558183,
-        "narHash": "sha256-+Rja5ARVVAQbrsHpW8/gHiHoFuBOdxuE7d5qeUfco00=",
+        "lastModified": 1798576139,
+        "narHash": "sha256-KaLXZPvBjqG+2uXx4Pv574wjhzqzCrplSHQ0M3Gpb3c=",
         "owner": "purplenoodlesoop",
         "repo": "molt",
-        "rev": "76353ae031b0a0cfaa4bd75c14a076f83bbab049",
+        "rev": "8e3b5853d0af49c1fe24eb0be998799297942477",
         "type": "github"
       },
       "original": {

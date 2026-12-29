@@ -157,7 +157,8 @@ in
             hub.succeed("systemctl start island-agent")
             edge.wait_for_unit("island-coordinator.service")
             hub.wait_for_unit("island-agent.service")
-            member.succeed("ping -c1 -W2 10.20.0.1")
+            # The pair may be in the middle of a new key when home starts again.
+            member.wait_until_succeeds("ping -c1 -W2 10.20.0.1", timeout=60)
       '';
   };
 }

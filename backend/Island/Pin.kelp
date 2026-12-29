@@ -2,7 +2,6 @@
 
 import Std.Char
 import Std.Random (Random)
-import Std.String
 
 /// It has no `Show`: whoever knows it may join.
 opaque type Pin(String digits)

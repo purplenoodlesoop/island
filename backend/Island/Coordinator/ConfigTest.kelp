@@ -5,7 +5,6 @@ import Island.TestKeys
 import Lib.Certificate
 import Lib.Rpc.Server (Listen)
 import Std.File (FileError)
-import Std.String
 
 theModulesFileIsReadAndTheKeysAreMadeOnce[Test, Go, Async]() {
   with folder = within()

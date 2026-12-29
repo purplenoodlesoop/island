@@ -6,7 +6,7 @@
 
 import Island.Ssh.Ledger (Ledger)
 import Island.SshIdentity (Holder, Issued, Standing)
-import Island.Wire (CertificateKind)
+import Island.V1.Island as Wire (CertificateKind)
 import Lib.Ip (Endpoint)
 import Lib.Ssh (Kind, PublicKey)
 import Std.Time (Instant)

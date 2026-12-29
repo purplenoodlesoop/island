@@ -6,7 +6,6 @@
 import Island.Code (Code, Token)
 import Island.Pin (Pin)
 import Lib.Ip (Ip)
-import Std.Array
 import Std.Random (Random)
 import Std.Time (Duration, Instant)
 

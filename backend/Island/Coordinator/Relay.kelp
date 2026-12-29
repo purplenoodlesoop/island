@@ -5,11 +5,10 @@ import Island.Calls (Call, Callers, Delivery, Ticket)
 import Island.Coordinator.Edge (Edge, PairOffer)
 import Island.Coordinator.Identity (Identity)
 import Island.Limited
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Protobuf
 import Lib.Rpc (RpcError, Status)
 import Lib.X25519 (PublicKey)
-import Std.Array
 import Std.Map
 import Std.Random (Random)
 import Std.Time (Duration, Instant)

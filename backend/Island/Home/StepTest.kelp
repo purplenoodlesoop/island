@@ -15,14 +15,13 @@ import Island.Pair
 import Island.PairMessage
 import Island.RosterMessage
 import Island.TestKeys
-import Island.Wire (CertificateKind)
+import Island.V1.Island as Wire (CertificateKind)
 import Lib.Ip
 import Lib.Key (Key)
 import Lib.MlKem
 import Lib.Rpc (Status)
 import Lib.WireGuard (PeerChange, PeerSetting)
 import Lib.X25519
-import Std.Array
 
 aRosterMakesMembersAndTheNextOneRemovesThem[Test, Go, Async]() {
   (before, after) = TestHome.with([ada, bob], () -> {

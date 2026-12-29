@@ -1,7 +1,6 @@
 /// Names as people give them, and what the island's resolver answers to.
 
 import Island.Name
-import Std.Array
 import Std.String
 import Std.Test
 

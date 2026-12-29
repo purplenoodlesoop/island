@@ -3,8 +3,6 @@
 
 import Island.Lines
 import Lib.Ssh (PublicKey)
-import Std.Array
-import Std.Char
 import Std.String
 
 /// A local user, whose name is also the name of a folder and a word of `ssh_config`.

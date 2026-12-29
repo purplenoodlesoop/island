@@ -15,10 +15,8 @@ import Lib.InterfaceName (InterfaceName)
 import Lib.Rpc (RpcError)
 import Lib.Rpc.Server (Listen)
 import Lib.WireGuard (Device, PeerChange, WireGuard)
-import Std.Array
 import Std.Bytes (Bytes)
 import Std.Chan (Chan)
-import Std.File (FileError)
 import Std.Log (Log)
 import Std.Map (Map)
 import Std.Task

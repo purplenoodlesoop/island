@@ -4,7 +4,7 @@
 import Island.Listing (Start)
 import Island.Member.Node (Duty, Node)
 import Island.Pair (Offer)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Ip (Endpoint, Ip)
 import Lib.MlKem (Encapsulated)
 import Lib.Rpc (RpcError)

@@ -9,7 +9,6 @@ import Island.Roster (Member)
 import Lib.Ip (Ip)
 import Lib.Ssh (Certificate, Kind)
 import Lib.X25519 (PublicKey)
-import Std.Array
 import Std.Time (Duration, Instant)
 
 /// Somebody the island certifies.

@@ -8,7 +8,6 @@ import Island.Code (Code)
 import Island.Destination (Destination)
 import Island.Digest (NetworkDigest)
 import Lib.Query
-import Std.String
 
 /// It has no `Show`, as its code has none.
 type InviteLink(

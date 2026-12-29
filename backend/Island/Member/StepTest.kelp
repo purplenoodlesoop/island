@@ -9,7 +9,7 @@ import Island.Member.TestIsland
 import Island.Member.TestStory (Question, Reply, Story)
 import Island.Member.ToHome
 import Island.TestKeys
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.MlKem
 import Lib.Rpc (RpcError, Status)
 import Lib.WireGuard

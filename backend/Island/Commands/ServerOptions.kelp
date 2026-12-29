@@ -14,9 +14,7 @@ import Lib.Flags (Detail, FromFlag)
 import Lib.InterfaceName (InterfaceName)
 import Lib.Ip (Ip, Prefix)
 import Lib.X25519 (PublicKey)
-import Std.Array
 import Std.Int
-import Std.String
 
 /// What has no usual value is asked for when it is missing, and is an `Option` until then.
 type ServerOptions(

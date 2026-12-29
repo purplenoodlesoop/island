@@ -10,7 +10,7 @@ import Island.Digest (NetworkDigest)
 import Island.LockKey (LockKey, Role)
 import Island.Network
 import Island.Trouble (Trouble)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Base64
 import Lib.Flags (Argument, Command, Detail, FromFlag)
 import Lib.Ip (Ip)

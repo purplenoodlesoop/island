@@ -11,7 +11,7 @@ import Island.LockKey (Role)
 import Island.Name
 import Island.Roster (Member, Roster)
 import Island.RosterMessage
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Rpc (RpcError, Status)
 import Std.Log (Log)
 

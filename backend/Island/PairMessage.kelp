@@ -2,7 +2,7 @@
 
 import Island.HomeSignature (HomeSignature)
 import Island.Pair (Answer, Offer)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.MlKem
 import Lib.X25519 (PublicKey)
 import Std.Time

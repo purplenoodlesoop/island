@@ -12,7 +12,6 @@ import Island.RosterChange (ChangeError)
 import Island.Trouble (Trouble)
 import Lib.Hex
 import Lib.X25519 (PublicKey)
-import Std.Array
 
 type Change =
   | Admit(Member)

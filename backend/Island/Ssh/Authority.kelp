@@ -4,7 +4,7 @@
 
 import Island.Ssh.Certifying (Order)
 import Island.Ssh.Keygen (KeygenError, Signed)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Command (Commands)
 import Lib.Ssh (PublicKey)
 import Std.File (FileError)

@@ -1,7 +1,6 @@
 /// Who calls home. Every call comes through a WireGuard link, so the island address it comes from is
 /// proven, and nothing that the caller says of itself counts.
 
-import Island.Calls (Origin)
 import Island.Home.Home (Home)
 import Lib.Ip (Endpoint)
 import Lib.X25519 (PublicKey)

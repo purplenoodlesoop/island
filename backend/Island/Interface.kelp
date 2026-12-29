@@ -6,9 +6,7 @@ import Lib.InterfaceName (InterfaceName)
 import Lib.Rpc (RpcError, Status)
 import Lib.WireGuard (Change, Device, PeerChange, WireGuard)
 import Lib.X25519 (PrivateKey)
-import Std.Array
 import Std.Log (Log)
-import Std.Task
 import Std.Time (Clock)
 
 /// What the interface is called where nobody says otherwise.

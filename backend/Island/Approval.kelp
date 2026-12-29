@@ -9,7 +9,6 @@ import Island.LockKey (Fingerprint, LockKey, Role, Signature)
 import Island.Roster (Policy, Roster, RosterError)
 import Island.Statement
 import Lib.Hash
-import Std.Array
 import Std.Bytes (Bytes)
 import Std.Set
 

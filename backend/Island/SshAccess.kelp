@@ -4,7 +4,6 @@
 /// sshd reads each line as options, a space and a name. A line that it would read in any other way
 /// than it was meant is refused rather than escaped.
 
-import Std.Array
 import Std.String
 
 /// Lets a name in. The fields are as the NixOS module writes them.

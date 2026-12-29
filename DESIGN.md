@@ -913,8 +913,8 @@ program with nothing but the library holds 223 KiB of heap, with today's Go 202,
 - Works with Android's always-on VPN. On macOS the tunnel is started from the
   app; there are no on-demand rules.
 - **Distribution:**
-  - Android: built with Nix (`nix run .#apk`), signed with a release key
-    handed in through the environment, installed directly.
+  - Android: built with Nix (`nix run .#apk`), signed with the
+    release key when it is published, installed directly.
   - macOS: built on a Mac. `nix run .#macos-app` signs for development on
     the team's registered Macs; `nix run .#macos-release` makes
     `island-macos.dmg` for anyone, Developer ID signed with the hardened
@@ -1306,11 +1306,10 @@ nixos/module.nix  the coordinator, the agent and the tunnel helper as NixOS modu
 ```
 
 The wire format and the test vectors come from the protocol's flake, the
-`protocol` input. `nix run .#codegen` writes the backend's messages
-(`backend/Island/Wire.kelp`, committed) and the app's from
-`protocol.lib.proto`, and `messages-check` fails when the committed ones are
-old. `vectors-check` fails when a vector in `protocol.lib.vectors` is unknown to
-the backend's tests. One flake, one `nix flake check`, every operation a
+`protocol` input. `nix run .#generate` writes the backend's messages
+(`backend/Island/V1/Island.kelp`, committed) and the app's from
+`protocol/proto`, and the check `generated` fails when the committed ones are
+old. `Island.VectorsTest` fails when a vector is unknown to the backend's tests. One flake, one `nix flake check`, every operation a
 `nix run .#<task>`.
 
 ## Not now

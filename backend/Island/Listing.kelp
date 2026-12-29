@@ -6,7 +6,6 @@
 
 import Island.Candidates
 import Lib.Ip (Endpoint)
-import Std.Array
 import Std.Bytes (Bytes)
 import Std.Set
 

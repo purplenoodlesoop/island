@@ -6,7 +6,7 @@ import Island.EdgeLink
 import Island.Member.Beside (Deciding, Jobs, Outside)
 import Island.Member.Node (Duty, EdgeSide, Node, Stream)
 import Island.Member.Watches
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Key (Key)
 import Lib.MlKem
 import Lib.Rpc (RpcError, Status)

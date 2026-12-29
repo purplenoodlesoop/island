@@ -9,7 +9,6 @@ import Island.TestKeys
 import Island.Vectors
 import Std.Json (Json)
 import Std.Map
-import Std.String
 
 itSaysWhoAndWhere[Test, Go]() {
   network = match read(deployment()) {

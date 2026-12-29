@@ -2,7 +2,6 @@
 /// and nobody else is told where they are.
 
 import Lib.X25519 (PublicKey)
-import Std.Array
 import Std.Set (Set)
 
 /// Whether two of the island's devices may agree a key.

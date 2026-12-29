@@ -3,10 +3,11 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-val releaseKey =
-    listOf("ISLAND_KEYSTORE", "ISLAND_KEYSTORE_PASSWORD", "ISLAND_KEY_ALIAS", "ISLAND_KEY_PASSWORD")
-        .associateWith { System.getenv(it) }
-        .takeIf { named -> named.values.all { !it.isNullOrEmpty() } }
+// Whose app it is (nix/app.nix); without the file, the public one.
+val identity =
+    java.util.Properties().apply {
+        rootProject.file("identity.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+    }
 
 android {
     namespace = "org.purplenoodlesoop.island"
@@ -19,23 +20,12 @@ android {
     }
 
     defaultConfig {
-        applicationId = System.getenv("ISLAND_APP_ID").takeUnless { it.isNullOrEmpty() } ?: "org.purplenoodlesoop.island"
-        manifestPlaceholders["appName"] = System.getenv("ISLAND_APP_NAME").takeUnless { it.isNullOrEmpty() } ?: "island"
+        applicationId = identity.getProperty("id", "org.purplenoodlesoop.island")
+        manifestPlaceholders["appName"] = identity.getProperty("name", "island")
         minSdk = 26
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-    }
-
-    signingConfigs {
-        if (releaseKey != null) {
-            create("release") {
-                storeFile = file(releaseKey.getValue("ISLAND_KEYSTORE"))
-                storePassword = releaseKey.getValue("ISLAND_KEYSTORE_PASSWORD")
-                keyAlias = releaseKey.getValue("ISLAND_KEY_ALIAS")
-                keyPassword = releaseKey.getValue("ISLAND_KEY_PASSWORD")
-            }
-        }
     }
 
     packaging {
@@ -46,12 +36,8 @@ android {
 
     buildTypes {
         release {
-            signingConfig =
-                if (releaseKey != null) {
-                    signingConfigs.getByName("release")
-                } else {
-                    signingConfigs.getByName("debug")
-                }
+            // What is published is signed by itself.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 }

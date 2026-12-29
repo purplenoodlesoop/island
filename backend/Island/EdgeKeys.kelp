@@ -8,7 +8,6 @@
 import Island.EdgeLink
 import Island.Links
 import Lib.Key (Key)
-import Std.Array
 import Std.Time (Duration, Instant)
 
 type EdgeKeys(

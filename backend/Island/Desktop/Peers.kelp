@@ -4,7 +4,6 @@ import Island.Desktop.Helper (Tunnel)
 import Island.TunnelConfig (TunnelConfig, TunnelPeer)
 import Lib.Ip (Endpoint)
 import Lib.WireGuard (Peer, PeerChange, PeerSetting)
-import Std.Array
 import Std.Int
 import Std.Time (Duration)
 

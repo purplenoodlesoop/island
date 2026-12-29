@@ -18,12 +18,11 @@ import Island.NamesFile (NamesFile)
 import Island.RosterMessage
 import Island.Ssh.Ledger
 import Island.Trouble (Trouble)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Key (Key)
 import Lib.Protobuf (ProtobufError)
 import Lib.Unix
 import Lib.X25519 (PublicKey)
-import Std.Array
 import Std.Bytes
 import Std.File (FileError)
 import Std.Int

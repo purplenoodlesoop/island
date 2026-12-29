@@ -4,7 +4,6 @@
 import Island.Candidates
 import Island.TestKeys
 import Lib.Ip (Endpoint, Ip, Prefix)
-import Std.Array
 import Std.Set
 import Std.Test
 

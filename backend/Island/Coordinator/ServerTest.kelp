@@ -7,7 +7,7 @@ import Island.Coordinator.Server (ServerError)
 import Island.Coordinator.Store (StoreError)
 import Island.Coordinator.TestEdge
 import Island.TestKeys
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Ip (Endpoint)
 import Lib.Rpc (Address, RpcError, Status)
 import Lib.Rpc.Client (Connection, Destination, Options, Security, Target)
@@ -19,7 +19,6 @@ import Lib.WireGuard (Device, WireGuard)
 import Std.File (FileError)
 import Std.Log (Log)
 import Std.Random (Random)
-import Std.String
 import Std.Task
 import Std.Time (Clock)
 

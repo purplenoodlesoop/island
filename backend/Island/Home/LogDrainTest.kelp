@@ -5,7 +5,7 @@ import Island.LogPush (Labels, Push, Stream)
 import Island.Sealed (Purpose)
 import Island.TestKeys
 import Island.TestServer
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Http (Http)
 import Lib.Url
 import Lib.MlKem (Encapsulated)
@@ -13,13 +13,10 @@ import Lib.Protobuf
 import Lib.Rpc (Address, RpcError, Status)
 import Lib.Rpc.Client (Destination, Security, Target)
 import Lib.Sealing
-import Std.Array
-import Std.Bytes
 import Std.File (FileError)
 import Std.Json
 import Std.Log (Log)
 import Std.Random (Random)
-import Std.String
 import Std.Task
 import Std.Time (Clock)
 import Std.UInt16

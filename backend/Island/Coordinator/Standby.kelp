@@ -6,18 +6,16 @@
 
 import Island.Coordinator.Edge (Edge)
 import Island.Links
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Ip (Ip)
 import Island.UdpPassage (Gate, Passage)
 import Lib.WireGuard (Peer)
 import Lib.X25519 (PublicKey)
-import Std.Array
 import Std.Int
 import Std.Log (Log)
 import Std.Map (Map)
 import Std.Set
 import Std.Time (Duration, Instant)
-import Std.UInt16
 
 /// The passages stay open so long after home is back, so that every member hears home before its
 /// passage is gone.

@@ -279,16 +279,15 @@ To publish your own build under another name, set `ISLAND_APP_ID` (the
 Android application id and the Mac bundle identifier, by default
 `org.purplenoodlesoop.island`; the Mac's network extension is that with
 `.tunnel.system`) and `ISLAND_APP_NAME` (the name it shows, by default
-`island`; letters, digits and spaces) for any of the tasks below. The APK
-reads the id during evaluation, so run `apk` and `release-apk` with
-`nix run --impure`. The Mac tasks write both into
+`island`; letters, digits and spaces) for any of the tasks below. The Mac
+tasks write both into
 `mobile/macos/Flutter/ephemeral/Identity.xcconfig`, which a later plain Xcode
 build keeps using until `flutter clean`.
 
-- **Android:** `nix run .#apk` builds a release APK with everything it needs
-  from Nix. Set `ISLAND_KEYSTORE`, `ISLAND_KEYSTORE_PASSWORD`,
-  `ISLAND_KEY_ALIAS` and `ISLAND_KEY_PASSWORD` to sign with your own key;
-  without them it signs with the debug key.
+- **Android:** `nix run .#apk` builds a release APK in Nix's sandbox and writes
+  `mobile/build/island.apk`. That needs x86_64 Linux: on a Mac, a remote builder.
+  Set `SIGNING` to a folder with `keystore.jks` and `password` to sign with your own
+  key; without it the task makes one, which updates only what it signed itself.
 - **macOS:** `nix run .#macos-app` on a Mac with Xcode. The VPN runs as a
   Network Extension system extension, which must be signed by an Apple
   developer team: set `ISLAND_DEVELOPMENT_TEAM` to your team ID. This build
@@ -324,8 +323,8 @@ Everything goes through the flake:
 
 ```sh
 nix flake check        # the backend's tests, formatting, VM tests; on Linux
-nix run .#fmt          # format
-nix run .#codegen      # regenerate protobuf code
+nix fmt                # format
+nix run .#generate     # write all generated code
 nix build -L .#check   # the errors of all of backend/; on Linux
 nix build -L .#test.Island.ChainTest   # the tests of one module
 nix run .#website-dev  # the site, as you write it
@@ -362,8 +361,6 @@ disk image, dragging island to Applications and opening it is all a user
 does, besides allowing the network extension once. An earlier development
 build is replaced in place: the app removes its old VPN configuration and
 makes the new one, and keeps its keys, membership and lock key.
-
-CI fetches the patched-Go `libwg-go` behind the APK from the island-vpn cache, where it is pinned; after a Go bump the first run on `main` builds it on the GitHub runner, pushes it and pins it.
 
 | Path | What it is |
 | --- | --- |

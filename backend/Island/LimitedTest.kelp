@@ -4,7 +4,6 @@
 import Island.Limited
 import Island.TestKeys
 import Lib.X25519 (PublicKey)
-import Std.Array
 import Std.Set (Set)
 import Std.Test
 

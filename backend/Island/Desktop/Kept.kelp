@@ -6,7 +6,6 @@ import Island.Desktop.Helper (Files, User)
 import Island.Desktop.Problem
 import Island.Desktop.Reply (Reply)
 import Lib.Hex
-import Std.Array
 import Std.Bytes (Bytes)
 import Std.File (FileError)
 import Std.String

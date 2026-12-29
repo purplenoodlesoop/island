@@ -5,7 +5,7 @@ import Island.Calls (Call)
 import Island.Coordinator.Edge (Edge, Enrolled, Rotation, Secrets)
 import Island.Coordinator.Identity (Identity)
 import Island.EdgeLink (Rejoin)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Key (Key)
 import Lib.MlKem (Encapsulated)
 import Lib.Rpc (RpcError, Status)

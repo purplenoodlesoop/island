@@ -13,7 +13,7 @@ import Island.Roster (Member, Policy, Roster)
 import Island.RosterMessage
 import Island.Serving (Event)
 import Island.TestKeys (Signer)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Ip (Endpoint, Ip)
 import Lib.Key (Key)
 import Lib.MlKem
@@ -21,7 +21,6 @@ import Lib.Protobuf (Message, ProtobufError)
 import Lib.Rpc (RpcError, Status, Unary)
 import Lib.Sealing
 import Lib.WireGuard (Peer)
-import Std.Array
 import Std.Bytes (Bytes)
 import Std.Log (Log)
 import Std.Map (Map)

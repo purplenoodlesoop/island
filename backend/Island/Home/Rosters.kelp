@@ -10,11 +10,10 @@ import Island.LockKey (Fingerprint)
 import Island.Name
 import Island.Roster (Member)
 import Island.RosterMessage
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Ip
 import Lib.Rpc (RpcError, Status)
 import Lib.X25519
-import Std.Array
 import Std.Log (Log)
 import Std.Map
 import Std.Set

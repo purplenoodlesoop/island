@@ -37,7 +37,7 @@ jobs:
           for set in $(jq -r '.[]' <<< "$SETS"); do
             case $set in
               checks) at=checks.x86_64-linux ;;
-              *) at=legacyPackages.x86_64-linux.$set ;;
+              *) at=$set.x86_64-linux ;;
             esac
             nix eval --json ".#$at" --apply builtins.attrNames |
               jq --arg at "$at" --arg tests "$TESTS" '.[] | select(endswith("-vm")) | select(test($tests)) | "\($at).\(.)"'

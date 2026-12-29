@@ -17,7 +17,7 @@ import Island.Network (Edge, Network)
 import Island.Pin
 import Island.Sealed (Purpose)
 import Island.Trouble (Trouble)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Base64
 import Lib.Flags (Argument)
 import Lib.Ip (Ip, Prefix)

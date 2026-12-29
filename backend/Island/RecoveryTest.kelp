@@ -4,7 +4,6 @@ import Island.TestKeys
 import Lib.Bip39 (PhraseError)
 import Lib.Key (Key)
 import Std.Int
-import Std.String
 import Std.Test
 
 everySecretHasItsPhrase[Test]() {

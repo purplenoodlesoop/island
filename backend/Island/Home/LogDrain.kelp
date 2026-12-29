@@ -7,7 +7,7 @@
 import Island.LogPush (Push)
 import Island.Sealed (Purpose)
 import Island.Trouble (Trouble)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Base64
 import Lib.Http (Http, Patience)
 import Lib.Ip (Endpoint, Ip)
@@ -18,12 +18,10 @@ import Lib.Rpc.Server (Listen)
 import Lib.Unix
 import Lib.Url (Url)
 import Lib.X25519 (PrivateKey, PublicKey)
-import Std.Array
 import Std.Bytes (Bytes)
 import Std.File
 import Std.Json
 import Std.Log (Log)
-import Std.String
 import Std.Task
 import Std.Time (Clock, Duration)
 

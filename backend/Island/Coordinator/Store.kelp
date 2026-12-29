@@ -7,7 +7,7 @@ import Island.Digest (NetworkDigest)
 import Island.LockKey (LockKey)
 import Island.Name (Name)
 import Island.RosterMessage
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Ip (Ip)
 import Lib.Key (Key)
 import Lib.Protobuf (ProtobufError)

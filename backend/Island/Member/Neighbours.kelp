@@ -16,13 +16,11 @@ import Island.Member.PairKey (PairKey)
 import Island.Member.Rosters
 import Island.Pair (Answer, Offer)
 import Island.PairMessage
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Ip (Endpoint, Ip)
 import Lib.Key (Key)
 import Lib.MlKem (Encapsulated)
-import Lib.Rpc
 import Lib.X25519 (PublicKey)
-import Std.Array
 import Std.Log (Log)
 import Std.Map (Map)
 import Std.Time (Duration, Instant)

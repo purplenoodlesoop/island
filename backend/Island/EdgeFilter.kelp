@@ -5,7 +5,6 @@
 import Island.Destination (Destination)
 import Lib.Ip (Ip)
 import Lib.PacketRules (Packets, Rule)
-import Std.String
 
 /// The edge's island address, and the port of the coordinator there.
 type EdgeService(Ip address, UInt16 port)

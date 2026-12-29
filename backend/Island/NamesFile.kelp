@@ -4,7 +4,6 @@
 
 import Island.Roster (Member)
 import Lib.Unix
-import Std.Array
 import Std.Bytes
 import Std.File (FileError)
 import Std.String

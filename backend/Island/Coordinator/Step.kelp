@@ -12,7 +12,6 @@ import Island.Coordinator.Shown
 import Island.Coordinator.Standby
 import Island.Serving (Event)
 import Lib.WireGuard (Peer)
-import Std.Array
 import Std.Bytes (Bytes)
 import Std.Log (Log)
 import Std.Map

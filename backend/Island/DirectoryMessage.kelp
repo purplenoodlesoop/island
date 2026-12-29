@@ -7,11 +7,10 @@ import Island.HomeSignature (HomeSignature)
 import Island.Listing (Listing, Start)
 import Island.Network (DirectoryKey)
 import Island.Statement
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Ip (Endpoint, Prefix)
 import Lib.Protobuf
 import Lib.X25519
-import Std.Array
 import Std.Bytes (Bytes)
 import Std.Int
 import Std.Time (Instant)

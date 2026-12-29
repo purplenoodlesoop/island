@@ -13,7 +13,7 @@ import Island.Recovery
 import Island.Roster (Roster, RosterError)
 import Island.RosterMessage
 import Island.Trouble (Trouble)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Bip39 (PhraseError)
 import Lib.Flags (Detail, FromFlag)
 import Lib.Rpc (Address, RpcError)

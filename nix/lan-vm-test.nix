@@ -3,6 +3,7 @@
   lib,
   module,
   pkgs,
+  runTest,
   programs,
   protocol,
   ...
@@ -668,7 +669,7 @@ let
   '';
 in
 {
-  island-lan-direct-vm = pkgs.testers.runNixOSTest {
+  island-lan-direct-vm = runTest {
     name = "island-lan-direct";
     inherit nodes;
     testScript = lib.concatStringsSep "\n" [
@@ -684,7 +685,7 @@ in
     ];
   };
 
-  island-lan-dialled-vm = pkgs.testers.runNixOSTest {
+  island-lan-dialled-vm = runTest {
     name = "island-lan-dialled";
     nodes = removeAttrs nodes [ "beta" ] // {
       gamma = lanMember "192.168.7.23";
@@ -697,7 +698,7 @@ in
     ];
   };
 
-  island-nat-direct-vm = pkgs.testers.runNixOSTest {
+  island-nat-direct-vm = runTest {
     name = "island-nat-direct";
     nodes = removeAttrs nodes [ "beta" ] // {
       router = {
@@ -715,7 +716,7 @@ in
   };
 
   # Home is switched off, and two members behind routers of their own go on through the edge.
-  island-standby-vm = pkgs.testers.runNixOSTest {
+  island-standby-vm = runTest {
     name = "island-standby";
     nodes =
       let
@@ -762,7 +763,7 @@ in
     ];
   };
 
-  island-lan-machine-vm = pkgs.testers.runNixOSTest {
+  island-lan-machine-vm = runTest {
     name = "island-lan-machine";
     inherit nodes;
     testScript = lib.concatStringsSep "\n" [

@@ -5,7 +5,6 @@
 /// and a slow one gets the state of now and not every one in between.
 
 import Island.Calls (Callers, Delivery, Ticket)
-import Std.Array
 import Std.Bytes (Bytes)
 import Std.Map (Map)
 import Std.Time (Duration, Instant)

@@ -10,7 +10,7 @@ import Island.Member.TestIsland
 import Island.PairMessage
 import Island.TestKeys
 import Island.TestWireGuard
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Ip (Endpoint, Ip)
 import Lib.Rpc (Address)
 import Lib.Rpc.Client (Destination, Security, Target)

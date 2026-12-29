@@ -6,7 +6,7 @@ import Island.Coordinator.Relay
 import Island.Coordinator.Rosters
 import Island.Coordinator.Standby
 import Island.Limited
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Protobuf
 import Lib.X25519 (PublicKey)
 import Std.Bytes (Bytes)

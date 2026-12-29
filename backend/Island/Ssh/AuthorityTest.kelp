@@ -7,12 +7,11 @@ import Island.Ssh.Keygen (KeygenError)
 import Island.Ssh.Ledger (Ledger)
 import Island.SshIdentity (Holder, NamedMachine)
 import Island.TestKeys
-import Island.Wire (CertificateKind)
+import Island.V1.Island as Wire (CertificateKind)
 import Lib.Command (Command, CommandError, Commands, Output)
 import Lib.Ip (Endpoint)
 import Lib.Ssh (Kind)
 import Lib.Unix
-import Std.Array
 import Std.File (FileError)
 import Std.Process
 import Std.String

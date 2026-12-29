@@ -4,7 +4,6 @@
 /// says is checked again wherever it arrives.
 
 import Lib.Ip (Endpoint, Ip, Prefix)
-import Std.Array
 import Std.Set
 
 /// The most that one device may report.

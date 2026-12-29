@@ -10,7 +10,6 @@ import Lib.Key (Key, Salt)
 import Lib.X25519 (PublicKey)
 import Std.Bytes (Bytes)
 import Std.Int
-import Std.String
 import Std.Time (Duration, Instant)
 
 /// Asks the edge to put the link back on its base key.

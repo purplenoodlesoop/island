@@ -6,7 +6,6 @@
 import Lib.Ip (Endpoint)
 import Lib.WireGuard (Peer)
 import Lib.X25519 (PublicKey)
-import Std.Array
 import Std.Map (Map)
 import Std.Time (Duration, Instant)
 

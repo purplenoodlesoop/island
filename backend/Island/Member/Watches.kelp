@@ -9,7 +9,7 @@ import Island.Member.Node (Duty, Node, Stream)
 import Island.Member.Rosters
 import Island.Member.ToHome
 import Island.Watching (Watching)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Rpc (RpcError)
 import Lib.X25519 (PublicKey)
 import Std.Int

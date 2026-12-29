@@ -2,6 +2,7 @@
   appId,
   bundles,
   pkgs,
+  runTest,
   ...
 }:
 let
@@ -39,7 +40,7 @@ let
   };
 in
 {
-  island-bundle-vm = pkgs.testers.runNixOSTest {
+  island-bundle-vm = runTest {
     name = "island-bundle";
 
     nodes = {

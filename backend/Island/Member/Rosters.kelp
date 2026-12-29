@@ -9,9 +9,8 @@ import Island.Network
 import Island.NetworkChange
 import Island.Roster (Member)
 import Island.RosterMessage
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Rpc (RpcError)
-import Std.Array
 import Std.Bytes (Bytes)
 import Std.Log (Log)
 import Std.Time (Instant)

@@ -23,7 +23,6 @@ import Std.File (FileError)
 import Std.Json (JsonError)
 import Std.Map (Map)
 import Std.Set
-import Std.String
 import Std.Time (Clock)
 
 type Config(

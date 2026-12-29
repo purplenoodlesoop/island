@@ -1,6 +1,5 @@
 /// What a member is called, and the label its name becomes in the island's domain.
 
-import Std.Char
 import Std.String
 
 /// At most 64 printable ASCII characters, with a letter or a digit among them.

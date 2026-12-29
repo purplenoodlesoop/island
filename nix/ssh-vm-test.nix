@@ -2,6 +2,7 @@
   lib,
   module,
   pkgs,
+  runTest,
   programs,
   protocol,
   ...
@@ -57,7 +58,7 @@ let
   };
 in
 {
-  island-ssh-vm = pkgs.testers.runNixOSTest {
+  island-ssh-vm = runTest {
     name = "island-ssh";
     globalTimeout = 1200;
 

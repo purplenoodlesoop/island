@@ -1,7 +1,7 @@
 /// The keys that say who is on the island. A lock key is an Ed25519 key and an ML-DSA-65 key
 /// together, and a signature counts only when both halves sign.
 
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Base64
 import Lib.Ed25519
 import Lib.Hash

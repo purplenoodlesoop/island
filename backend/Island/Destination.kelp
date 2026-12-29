@@ -2,7 +2,6 @@
 
 import Lib.Ip
 import Std.Int
-import Std.String
 import Std.UInt16
 
 type Destination(String host, UInt16 port)

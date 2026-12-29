@@ -13,17 +13,14 @@ import Island.Coordinator.Config as EdgeConfig
 import Island.Coordinator.Edge (Ports)
 import Island.Destination
 import Island.Home.Config as HomeConfig
-import Island.LockKey
 import Island.OwnTunnel (OwnPeer)
 import Island.TestKeys
 import Island.Trouble (Trouble)
 import Lib.Flags (Stopped)
 import Lib.Ip
 import Lib.X25519
-import Std.Array
 import Std.File (FileError)
 import Std.Json
-import Std.String
 
 theCoordinatorReadsWhatWasInstalled[Test, Go]() {
   with folder = within()

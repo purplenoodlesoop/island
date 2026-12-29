@@ -15,11 +15,10 @@ import Island.Roster (Member)
 import Island.Ssh.Ledger (Ledger)
 import Island.Streams (Streams)
 import Island.Watching (Watching)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Ip (Endpoint, Ip, Prefix)
 import Lib.Key (Key)
 import Lib.X25519 (PrivateKey, PublicKey)
-import Std.Array
 import Std.Bytes (Bytes)
 import Std.Map (Map)
 import Std.Set (Set)

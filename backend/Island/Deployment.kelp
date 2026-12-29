@@ -4,12 +4,11 @@
 import Island.LockKey (LockKey)
 import Island.Network (Network, NetworkError)
 import Island.Trouble (Trouble)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Base64
 import Lib.Hex
 import Lib.Ip (Ip)
 import Lib.X25519
-import Std.Array
 import Std.Bytes (Binary, Bytes)
 import Std.File
 import Std.Json (JsonError)

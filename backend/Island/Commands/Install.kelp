@@ -7,7 +7,6 @@ import Island.Trouble (Trouble)
 import Lib.Command (Commands)
 import Lib.Unix
 import Lib.X25519 (PublicKey)
-import Std.Array
 import Std.Bytes
 import Std.File
 import Std.Process

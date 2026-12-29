@@ -7,7 +7,6 @@ import Island.Methods (Kind, Method)
 import Lib.Http
 import Lib.Rpc (RpcError, Status)
 import Lib.Rpc.Server (Listen, Route)
-import Std.Array
 import Std.Bytes (Bytes)
 import Std.Chan (Chan)
 import Std.Map (Map)

@@ -7,7 +7,6 @@ import Lib.PacketRules (Rule)
 import Std.Array
 import Std.Bits (Bits)
 import Std.Bytes (Bytes)
-import Std.Int
 import Std.Test
 
 theDevicesOwnConnectionsPass[Test]() {

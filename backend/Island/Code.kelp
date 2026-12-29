@@ -6,7 +6,6 @@ import Lib.Hex
 import Lib.Key
 import Lib.Query (QueryValue)
 import Std.Bytes (Bytes)
-import Std.String
 
 /// It has no `Show`.
 opaque type Code(String text)

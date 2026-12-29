@@ -3,6 +3,7 @@
 {
   module,
   pkgs,
+  runTest,
   programs,
   trial-ship-logs,
   ...
@@ -50,7 +51,7 @@ let
   };
 in
 {
-  island-drain-vm = pkgs.testers.runNixOSTest {
+  island-drain-vm = runTest {
     name = "island-drain";
     globalTimeout = 1200;
 

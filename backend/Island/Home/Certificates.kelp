@@ -9,10 +9,9 @@ import Island.Name
 import Island.Ssh.Certifying
 import Island.Ssh.Keygen (KeygenError)
 import Island.SshIdentity (Holder, NamedMachine)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Protobuf (Message)
 import Lib.Rpc (RpcError, Status)
-import Std.Array
 import Std.Log (Log)
 
 /// Orders a certificate for the caller. It is in the ledger from here on.

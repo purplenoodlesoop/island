@@ -10,7 +10,7 @@ import Island.Coordinator.Relay
 import Island.Coordinator.Rosters
 import Island.Coordinator.Shown
 import Island.Methods (Method)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Protobuf (Described, Message)
 import Lib.Rpc (Streaming)
 import Std.Log (Log)

@@ -38,7 +38,6 @@ android {
     sourceSets {
         getByName("main") {
             java.srcDirs("src/main/kotlin")
-            System.getenv("ISLAND_LIBWG_GO")?.let { jniLibs.srcDirs(it) }
         }
         getByName("test") {
             java.srcDirs("src/test/kotlin")

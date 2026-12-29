@@ -5,9 +5,7 @@ import Island.Calls (Call, Callers, Delivery)
 import Lib.Protobuf (Described, Message, ProtobufError)
 import Lib.Rpc (RpcError, Status, Streaming, Unary)
 import Lib.Rpc.Server (Route)
-import Std.Array
 import Std.Bytes (Bytes)
-import Std.String
 
 /// `identity` says who calls, `standing` what they are to the server, and `r` what else answering
 /// takes.

@@ -10,15 +10,12 @@ import Island.Desktop.Message (Binary)
 import Island.Desktop.Problem (Problem)
 import Island.Desktop.Reply (Halves, Reply)
 import Island.LockKey (LockKey, SigningKey)
-import Lib.Base64
 import Lib.Ed25519
 import Lib.Key (Key)
 import Lib.MlDsa
 import Lib.MlKem
 import Lib.X25519 (PrivateKey)
 import Std.Bytes (Bytes)
-import Std.File (FileError)
-import Std.String
 import Std.Time (Duration, Instant)
 
 /// How long a key for one exchange waits for its answer.

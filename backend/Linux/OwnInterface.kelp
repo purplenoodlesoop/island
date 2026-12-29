@@ -10,7 +10,6 @@ import Lib.Network (Network, NetworkError)
 import Lib.WireGuard (Change, PeerChange, WireGuard, WireGuardError)
 import Lib.X25519
 import Std.File (FileError)
-import Std.String
 
 type InterfaceError =
   | NotReadable(FileError)

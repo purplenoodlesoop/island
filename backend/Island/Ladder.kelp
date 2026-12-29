@@ -7,7 +7,6 @@
 
 import Island.Candidates
 import Lib.Ip (Endpoint, Ip)
-import Std.Array
 import Std.Set
 import Std.Time (Duration, Instant)
 

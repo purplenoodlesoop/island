@@ -5,7 +5,6 @@ import Island.Roster (Member)
 import Island.SshIdentity (Holder, Issued, NamedMachine, Standing)
 import Island.TestKeys
 import Lib.Ssh (Certificate, Kind, PublicKey)
-import Std.Array
 import Std.Test
 import Std.Time (Instant)
 

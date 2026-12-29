@@ -6,7 +6,6 @@ import Island.Desktop.Policy
 import Island.Trouble (Trouble)
 import Lib.Command (CommandError, Commands)
 import Lib.Unix
-import Std.Array
 import Std.Bytes
 import Std.File
 import Std.Process

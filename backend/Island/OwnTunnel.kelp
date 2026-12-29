@@ -6,7 +6,6 @@ import Lib.Ip (Endpoint, Ip, Prefix)
 import Lib.Key (Key)
 import Lib.WireGuard (PeerChange, PeerSetting)
 import Lib.X25519 (PublicKey)
-import Std.Array
 import Std.Time
 
 type OwnTunnel(

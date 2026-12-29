@@ -16,7 +16,6 @@ import Std.File
 import Std.Int
 import Std.Int32
 import Std.Map
-import Std.String
 import Std.Task
 import Std.Time (Duration)
 import Std.UInt32

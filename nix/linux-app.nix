@@ -1,5 +1,7 @@
 {
-  config,
+  check,
+  task,
+  parts,
   lib,
   pkgs,
   ...
@@ -41,7 +43,7 @@ let
     buildInputs = [ pkgs.libsecret ] ++ scannerLibraries;
     postPatch = ''
       mkdir -p lib/gen assets
-      cp -r ${config.flake.packages.proto-dart}/. lib/gen/
+      cp -r ${parts.contract.dart}/. lib/gen/
       chmod -R u+w lib/gen
       ${deployment}
       substituteInPlace linux/CMakeLists.txt \
@@ -98,42 +100,17 @@ let
         ./scanner-test "videotestsrc pattern=smpte num-buffers=5" ""
         touch $out
       '';
-
-  lockSource = toSource {
-    root = ../mobile;
-    fileset = unions [
-      ../mobile/pubspec.lock
-      ../mobile/pubspec.lock.json
-    ];
-  };
 in
-{
-  flake.packages = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
-    linux-app = app;
-  };
+lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+  # The app as a folder; the task and the release make one file of it.
+  linux-app-folder = app;
 
-  flake.output.checks = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
-    scanner-check = scannerCheck;
-    pubspec-lock-check =
-      pkgs.runCommandLocal "pubspec-lock-check"
-        {
-          nativeBuildInputs = [
-            pkgs.yq
-            pkgs.jq
-          ];
-        }
-        ''
-          cd ${lockSource}
-          diff <(yq -S . pubspec.lock) <(jq -S . pubspec.lock.json)
-          touch $out
-        '';
-  };
-
-  tasks.linux-app = {
-    description = "Build the island app for Linux as one file with its helper; with mobile/assets/deployment.json it is pinned to that island, without it it joins any island from an invitation";
-    body = ''
-      set -euo pipefail
-      cd "$(${pkgs.git}/bin/git rev-parse --show-toplevel)"
+  scanner-check = check { run = "ln -s ${scannerCheck} $out"; };
+}
+// {
+  linux-app = task {
+    about = "Build the island app for Linux as one file with its helper; with mobile/assets/deployment.json it is pinned to that island, without it it joins any island from an invitation";
+    run = ''
       impure=()
       if [ -s mobile/assets/deployment.json ]; then
         export ISLAND_DEPLOYMENT="$PWD/mobile/assets/deployment.json"
@@ -149,15 +126,6 @@ in
       mkdir -p mobile/build/linux
       install -m 755 "$built/bin/island-linux" mobile/build/linux/island-linux-${pkgs.stdenv.hostPlatform.system}
       printf '%s\n' "$PWD/mobile/build/linux/island-linux-${pkgs.stdenv.hostPlatform.system}"
-    '';
-  };
-
-  tasks.pubspec-lock = {
-    description = "Write mobile/pubspec.lock.json, the lock the Linux build reads, from mobile/pubspec.lock";
-    body = ''
-      set -euo pipefail
-      cd "$(${pkgs.git}/bin/git rev-parse --show-toplevel)/mobile"
-      ${pkgs.yq}/bin/yq . pubspec.lock > pubspec.lock.json
     '';
   };
 }

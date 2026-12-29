@@ -5,7 +5,6 @@ import Island.TestKeys
 import Island.TunnelConfig (ConfigError, TunnelConfig, TunnelPeer)
 import Lib.Ip
 import Lib.X25519
-import Std.String
 import Std.Test
 
 theAppsConfigurationIsRead[Test]() {

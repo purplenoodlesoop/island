@@ -14,11 +14,10 @@ import Island.Methods (Method)
 import Island.PairMessage
 import Island.Roster (Member)
 import Island.Serving (Event)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Ip (Ip)
 import Lib.Rpc (RpcError, Status)
 import Lib.WireGuard (Peer)
-import Std.Array
 import Std.Bytes (Bytes)
 import Std.Log (Log)
 import Std.Time (Duration, Instant)

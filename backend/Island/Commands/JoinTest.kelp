@@ -14,7 +14,7 @@ import Island.Network (DirectoryKey, Edge, Hub, Network)
 import Island.TestKeys
 import Island.TestServer
 import Island.Trouble (Trouble)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Base64
 import Lib.Certificate (Certificate, Identity)
 import Lib.Ip (Endpoint)
@@ -25,12 +25,10 @@ import Lib.Sealing
 import Lib.Sqlite (Sqlite)
 import Lib.Unix (Callers)
 import Lib.WireGuard (Device, WireGuard)
-import Std.Array
 import Std.Bytes
 import Std.File
 import Std.Log (Log)
 import Std.Random (Random)
-import Std.String
 import Std.Task
 import Std.Time (Clock)
 import Std.UInt16

@@ -1,7 +1,6 @@
 /// Home's side of its link to the edge: the stream on which the edge tells it of rosters and
 /// offers, the keys of the link, and the directory that the edge has for the members.
 
-import Island.Calls (Callers)
 import Island.Directory (Directory)
 import Island.EdgeKeys (EdgeKeys, Request)
 import Island.Home.Beside (Deciding, Jobs, Outside, Secrets, Turn, Work)
@@ -12,11 +11,10 @@ import Island.Home.PublicAddress
 import Island.Home.Rosters
 import Island.Links (Transition)
 import Island.Watching (Watching)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Key (Key)
 import Lib.MlKem
 import Lib.Rpc (RpcError, Status)
-import Std.Array
 import Std.Log (Log)
 import Std.Time (Duration, Instant)
 

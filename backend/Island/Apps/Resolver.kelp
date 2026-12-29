@@ -7,7 +7,6 @@ import Lib.Udp
 import Std.Array
 import Std.Bits (Bits)
 import Std.Bytes (Bytes)
-import Std.Go
 import Std.Int
 import Std.String
 import Std.Task

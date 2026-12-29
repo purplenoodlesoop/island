@@ -3,7 +3,6 @@
 
 import Island.Approval (Approved, SignedRoster)
 import Island.Calls (Delivery, Origin, Ticket, Told)
-import Island.Code
 import Island.Coordinator.Edge (Edge, Enrolled)
 import Island.Coordinator.Standby
 import Island.Coordinator.Step (News)
@@ -15,7 +14,7 @@ import Island.RosterMessage
 import Island.Sealed (Purpose)
 import Island.Serving (Event)
 import Island.TestKeys
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Ip (Endpoint, Ip)
 import Lib.Key (Key)
 import Lib.MlKem

@@ -15,14 +15,13 @@ import Island.RosterMessage
 import Island.Serving (Event)
 import Island.Ssh.Keygen (KeygenError)
 import Island.TestKeys (Signer)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Ip (Endpoint, Ip)
 import Lib.Key (Key)
 import Lib.Protobuf (Message)
 import Lib.Rpc (RpcError, Status)
 import Lib.WireGuard (Peer)
 import Lib.X25519 (PrivateKey, PublicKey)
-import Std.Array
 import Std.Bytes (Bytes)
 import Std.Chan
 import Std.Log (Log)

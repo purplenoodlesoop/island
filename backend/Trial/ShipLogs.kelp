@@ -7,7 +7,7 @@
 import Island.Destination
 import Island.Sealed (Purpose)
 import Island.Trouble (Trouble)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.MlKem (Encapsulated)
 import Lib.Protobuf
 import Lib.Rpc (Address, RpcError)
@@ -16,7 +16,6 @@ import Lib.Sealing
 import Lib.X25519 (PrivateKey)
 import Std.File
 import Std.Process
-import Std.String
 import Std.Time
 
 main[Go, Async]() {

@@ -14,7 +14,6 @@ import Lib.Hex
 import Std.Array
 import Std.Bytes (Bytes)
 import Std.Map
-import Std.SortedMap
 import Std.String
 
 // ---------------------------------------------------------------------------

@@ -4,7 +4,6 @@
 import Island.Home.Home (Home)
 import Island.HomeDialling (Outcome)
 import Lib.Ip (Ip)
-import Std.Array
 import Std.Log (Log)
 import Std.Map
 import Std.Time (Instant)

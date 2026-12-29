@@ -12,7 +12,7 @@ import Island.Pair (Offer)
 import Island.Serving (Event)
 import Island.TestKeys
 import Island.TestWireGuard
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Ip (Endpoint)
 import Lib.Key (Key)
 import Lib.MlKem

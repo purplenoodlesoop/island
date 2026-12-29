@@ -8,7 +8,6 @@
 import Island.Candidates
 import Island.Links (Life, Standing)
 import Lib.Ip (Endpoint, Ip)
-import Std.Array
 import Std.Time (Duration, Instant)
 
 /// A round of tries: the address being tried comes first in `left`, and none are left while home

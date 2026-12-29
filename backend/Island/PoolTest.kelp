@@ -2,7 +2,6 @@
 
 import Island.Pool (Pool, PoolError)
 import Lib.Ip (Ip)
-import Std.Array
 import Std.Set (Set)
 import Std.Test
 

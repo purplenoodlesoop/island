@@ -1,5 +1,10 @@
 # The site: static files, prerendered. What serves them is the host's affair.
-{ lib, pkgs, ... }:
+{
+  task,
+  lib,
+  pkgs,
+  ...
+}:
 let
   root = ../website;
   src = lib.fileset.toSource {
@@ -53,18 +58,17 @@ let
   };
 in
 {
-  flake.packages.website = website;
-  flake.output.checks.website-check = website;
+  inherit website;
 
-  tasks.website-dev = {
-    description = "Run the site's development server";
-    body = ''
-      set -euo pipefail
-      cd "$(${pkgs.git}/bin/git rev-parse --show-toplevel)/website"
+  website-dev = task {
+    about = "Run the site's development server";
+    tools = [ nodejs ];
+    run = ''
+      cd website
       HOME="$(mktemp -d)"
       export HOME
-      ${nodejs}/bin/npm ci --no-fund --no-audit
-      ${nodejs}/bin/npm run dev
+      npm ci --no-fund --no-audit
+      npm run dev
     '';
   };
 }

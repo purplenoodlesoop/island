@@ -9,7 +9,6 @@ import Island.Trouble (Trouble)
 import Lib.Command (Commands)
 import Lib.Flags (Detail, FromFlag)
 import Lib.Ip (Ip)
-import Std.Array
 import Std.Json
 
 type Installing(

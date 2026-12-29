@@ -1,7 +1,5 @@
 /// A device's log lines, as home hands them to its log store (Loki).
 
-import Std.Array
-import Std.String
 import Std.Time (Duration, Instant)
 
 /// The body of a push, in the store's own JSON.

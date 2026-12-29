@@ -1,11 +1,8 @@
 /// What a new network descriptor changes, in plain words, for whoever is asked to approve it.
 
-import Island.Destination
 import Island.Network (Edge, Hub, Machine, Network)
 import Island.Pool (Pool)
 import Island.Words
-import Std.Array
-import Std.String
 
 /// A line for each change, none when both say the same.
 Array<String> between(Network before, Network after) {

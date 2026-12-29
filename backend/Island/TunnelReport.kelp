@@ -4,7 +4,6 @@ import Island.TunnelConfig (TunnelConfig, TunnelPeer)
 import Island.Words
 import Lib.Ip (Ip)
 import Lib.X25519 (PublicKey)
-import Std.Array
 import Std.Set
 import Std.String
 

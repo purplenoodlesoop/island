@@ -3,7 +3,6 @@
 import Lib.Ip (Prefix)
 import Lib.WireGuard (Peer, PeerChange, PeerSetting)
 import Lib.X25519 (PublicKey)
-import Std.Array
 
 /// The peers after the changes. A network goes to the last peer that is given it, as in the kernel.
 Array<Peer> changed(Array<Peer> peers, Array<PeerChange> changes) {

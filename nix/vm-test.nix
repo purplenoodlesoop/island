@@ -3,6 +3,7 @@
   lib,
   module,
   pkgs,
+  runTest,
   programs,
   protocol,
   ...
@@ -626,7 +627,7 @@ let
 
   test =
     name: clock: modules: parts:
-    pkgs.testers.runNixOSTest {
+    runTest {
       inherit name nodes;
       testScript = lib.concatStringsSep "\n" (
         [ (fast clock) ] ++ map (module: "import ${module}") modules ++ parts

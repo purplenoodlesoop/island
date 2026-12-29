@@ -11,7 +11,6 @@ import Lib.Ip (Ip)
 import Lib.Network (Interface)
 import Lib.WireGuard (WireGuard)
 import Linux.Sources
-import Std.Array
 import Std.Log (Log)
 import Std.Time (Clock, Duration)
 

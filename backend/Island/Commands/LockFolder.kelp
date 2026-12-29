@@ -9,7 +9,6 @@ import Lib.Bip39
 import Lib.Key
 import Std.Bytes (Bytes)
 import Std.File (FileError)
-import Std.String
 
 /// What `island lock-keygen` is told.
 type Making(String folder as "out", String name, Bool isRecovery as "recovery")

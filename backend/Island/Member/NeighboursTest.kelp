@@ -19,13 +19,12 @@ import Island.Roster (Roster)
 import Island.RosterMessage
 import Island.Serving (Event)
 import Island.TestKeys
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Ip (Endpoint)
 import Lib.MlKem
 import Lib.Protobuf
 import Lib.Rpc (RpcError, Status)
 import Lib.WireGuard (Peer, PeerChange)
-import Std.Array
 import Std.Bytes
 import Std.Set
 

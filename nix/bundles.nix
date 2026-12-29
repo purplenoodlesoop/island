@@ -1,11 +1,7 @@
-{
-  config,
-  lib,
-  pkgs,
-  ...
-}:
+# The programs and the app as single files, for a Linux without Nix.
+{ lib, pkgs }:
 let
-  inherit (pkgs.stdenv.hostPlatform) isDarwin system;
+  inherit (pkgs.stdenv.hostPlatform) isDarwin;
 
   programs = [
     "island"
@@ -90,7 +86,6 @@ let
       '';
 
   bundlesOf = island: lib.genAttrs programs (bundle island);
-  bundles = bundlesOf config.flake.packages.island;
 
   glvnd = [
     "libEGL.so.1"
@@ -171,36 +166,17 @@ let
 
   # What the machine test of the bundles copies to its machines.
   together =
-    level: bundles:
+    level: bundles: app:
     pkgs.runCommandLocal "island-bundles" { } ''
       mkdir -p "$out"
-      cp ${bundles.island}/bin/island ${bundles.island-agent}/bin/island-agent ${bundles.island-coordinator}/bin/island-coordinator ${
-        appBundle level bundles config.flake.packages.linux-app
-      }/bin/island-linux "$out/"
+      cp ${bundles.island}/bin/island ${bundles.island-agent}/bin/island-agent ${bundles.island-coordinator}/bin/island-coordinator ${appBundle level bundles app}/bin/island-linux "$out/"
     '';
-
-  release = pkgs.runCommandLocal "island-release-${system}" { } ''
-    mkdir -p "$out"
-    ${lib.concatMapStringsSep "\n" (
-      program: ''cp ${bundles.${program}}/bin/${program} "$out/${program}-${system}"''
-    ) programs}
-    cd "$out"
-    sha256sum * > SHA256SUMS
-  '';
 in
 {
-  flake.packages = {
-    inherit release;
-    island-bundle = bundles.island;
-  }
-  // lib.optionalAttrs (!isDarwin) {
-    island-agent-bundle = bundles.island-agent;
-    island-coordinator-bundle = bundles.island-coordinator;
-    linux-app-bundle = appBundle 9 bundles config.flake.packages.linux-app;
-    bundles = together 9 bundles;
-    everyday-bundles = together 0 (bundlesOf config.flake.packages.island-everyday);
-  };
-
-  # What a release has is built as it will be, on the other systems by the CI's job `bundles`.
-  flake.output.checks = lib.optionalAttrs (!isDarwin) { release-files = release; };
+  inherit
+    programs
+    bundlesOf
+    appBundle
+    together
+    ;
 }

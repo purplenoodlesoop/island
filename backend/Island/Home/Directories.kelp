@@ -12,7 +12,7 @@ import Island.Home.Home (Home, Report, Watcher)
 import Island.Home.Identity (Identity)
 import Island.Links
 import Island.Listing (Listing)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Protobuf
 import Lib.X25519 (PublicKey)
 import Std.Array

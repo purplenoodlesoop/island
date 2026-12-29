@@ -4,7 +4,6 @@ import Lib.Ip (Endpoint, Prefix)
 import Lib.Key (Key)
 import Lib.WireGuard (Peer, PeerChange, PeerSetting)
 import Lib.X25519 (PublicKey)
-import Std.Array
 import Std.Map (Map)
 import Std.Time (Duration)
 

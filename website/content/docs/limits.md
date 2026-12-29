@@ -28,5 +28,5 @@ implementation.
 
 ```sh
 nix flake check        # tests, formatting, virtual machines; on Linux
-nix run .#fmt          # format
+nix fmt                # format
 ```

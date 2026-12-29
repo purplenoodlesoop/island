@@ -1,4 +1,4 @@
-self:
+own:
 {
   config,
   lib,
@@ -110,7 +110,7 @@ let
 
   package = mkOption {
     type = types.package;
-    default = self.packages.${pkgs.stdenv.hostPlatform.system}.island;
+    default = (own pkgs).island;
     description = "The island package.";
   };
 

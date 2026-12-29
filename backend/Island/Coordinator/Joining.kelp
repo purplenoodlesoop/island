@@ -18,19 +18,17 @@ import Island.Network
 import Island.Pin
 import Island.Pool (PoolError)
 import Island.Sealed (Purpose)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Ip (Ip)
 import Lib.Key (Key)
 import Lib.MlKem (Encapsulated, StoredKey)
 import Lib.Protobuf (ProtobufError)
 import Lib.Rpc (RpcError, Status)
 import Lib.X25519 (PublicKey)
-import Std.Array
 import Std.Bytes (Bytes)
 import Std.Log (Log)
 import Std.Random (Random)
 import Std.Set
-import Std.String
 import Std.Time (Duration, Instant)
 
 /// How many attempts an address has within the time after its first.

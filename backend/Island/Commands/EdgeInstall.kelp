@@ -12,7 +12,6 @@ import Lib.Ip (Ip)
 import Lib.X25519 (PublicKey)
 import Std.Int
 import Std.Json
-import Std.String
 import Std.UInt16
 
 type Installing(

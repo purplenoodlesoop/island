@@ -1,54 +1,45 @@
-name: CI
+# Written by `nix run .#generate` from the parts of the flake.
+name: ci
 
 on:
   push:
     branches: [main, "ticket-*", "proof-*"]
-    paths:
-      - backend/**
-      - protocol/**
-      - nix/**
-      - nixos/**
-      - flake.nix
-      - flake.lock
-      - mobile/**
-      - website/**
-      - .github/workflows/ci.yml
+    tags: [v*]
   pull_request:
-    paths:
-      - backend/**
-      - protocol/**
-      - nix/**
-      - nixos/**
-      - flake.nix
-      - flake.lock
-      - mobile/**
-      - website/**
-      - .github/workflows/ci.yml
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 # A newer push ends the run of a branch. Each commit of main has a run of its own, and waits for none.
 concurrency:
   group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
-
 jobs:
   check:
-    uses: purplenoodlesoop/core-flake/.github/workflows/check.yml@3e5c912f41d931113b1e507e54f2029582bdcd0c
+    uses: purplenoodlesoop/core-flake/.github/workflows/check.yml@master
     with:
-      parts: >-
-        ["rest", "release-1", "release-2", "release-3", "release-4", "release-5", "release-6",
-        "release-7", "release-8", "island-vm", "island-changes-vm", "island-lan-direct-vm", "island-lan-dialled-vm",
-        "island-lan-machine-vm", "island-nat-direct-vm", "island-standby-vm", "island-tunneld-vm", "island-ssh-vm",
-        "island-drain-vm", "island-bundle-vm"]
+      parts: '["app","app-apk","backend-neighbours","backend-release-1","backend-release-2","backend-release-3","backend-release-4","backend-release-5","backend-release-6","backend-steps","checks","island-bundle-vm","island-changes-vm","island-drain-vm","island-lan-dialled-vm","island-lan-direct-vm","island-lan-machine-vm","island-nat-direct-vm","island-ssh-vm","island-standby-vm","island-tunneld-vm","island-vm"]'
+      minutes: 45
 
   bundles:
-    name: bundles aarch64-linux
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
-      - run: nix build --accept-flake-config -L --no-link .#packages.aarch64-linux.release
+    uses: purplenoodlesoop/core-flake/.github/workflows/elsewhere.yml@master
+    with:
+      name: bundles
+      machine: ubuntu-24.04-arm
+      runs: '[]'
+
+  published:
+    needs: [check, bundles]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    concurrency: release-published
+    permissions:
+      contents: write
+    uses: purplenoodlesoop/core-flake/.github/workflows/release.yml@master
+    with:
+      name: published
+      systems: '["aarch64-darwin","aarch64-linux","x86_64-linux"]'
+    secrets:
+      SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+      SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}

@@ -12,7 +12,7 @@ import Island.Deployment (DeploymentError)
 import Island.Digest (NetworkDigest)
 import Island.Network (Network)
 import Island.NetworkChange
-import Island.Wire (OfferNetworkRequest, OfferNetworkResponse)
+import Island.V1.Island as Wire (OfferNetworkRequest, OfferNetworkResponse)
 import Lib.Hex
 import Lib.Rpc (RpcError, Status)
 import Std.Array

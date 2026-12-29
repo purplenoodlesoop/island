@@ -1,7 +1,6 @@
 /// The lines sshd reads to decide who may log in, checked by reading them back as sshd does.
 
 import Island.SshAccess (Access, AccessError)
-import Std.Array
 import Std.String
 import Std.Test
 

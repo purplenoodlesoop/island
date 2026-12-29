@@ -11,7 +11,7 @@ import Island.Home.Pairing (Way)
 import Island.Home.Rosters
 import Island.Methods (Method)
 import Island.PairMessage
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Rpc (RpcError, Status)
 import Std.Log (Log)
 

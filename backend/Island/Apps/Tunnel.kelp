@@ -9,7 +9,6 @@ import Island.Apps.Resolver (Diversion, Question)
 import Std.Array
 import Std.Bytes (Bytes)
 import Std.Go
-import Std.String
 import Std.Task
 
 /// The part of WireGuard's device that packets take. They begin `offset` bytes into the buffer.

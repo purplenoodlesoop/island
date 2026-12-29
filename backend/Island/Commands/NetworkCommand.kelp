@@ -14,7 +14,7 @@ import Island.Roster (Roster)
 import Island.RosterChange
 import Island.RosterMessage
 import Island.Trouble (Trouble)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Hex
 import Lib.Protobuf (ProtobufError)
 import Std.File (FileError)

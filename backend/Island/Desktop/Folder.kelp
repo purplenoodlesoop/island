@@ -1,10 +1,8 @@
 /// The helper's files, in a folder that only root can enter.
 
 import Island.Desktop.Helper (Files)
-import Std.Array
 import Std.Bytes (Bytes)
 import Std.File (FileError)
-import Std.String
 
 /// How large a log gets before it is put aside. So a user has two megabytes of it at most.
 Int fullLog = 1_000_000

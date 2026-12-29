@@ -21,7 +21,6 @@ import Linux.DesktopSystem
 import Linux.Sources
 import Std.Log (Log)
 import Std.Process
-import Std.Task
 import Std.Time (Clock)
 
 answer[Go, Async, Fail<Trouble>](Request request) {

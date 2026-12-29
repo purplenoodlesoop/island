@@ -13,7 +13,7 @@ import Island.LockKey (LockKey)
 import Island.Name (Name)
 import Island.Network (Network)
 import Island.Streams (Streams)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Ip (Endpoint, Ip)
 import Lib.Key (Key)
 import Lib.MlKem (Encapsulated, StoredKey)

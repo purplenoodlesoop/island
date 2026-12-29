@@ -7,7 +7,6 @@ import Island.Links
 import Island.Listing (Listing)
 import Lib.Ip (Endpoint, Ip)
 import Lib.X25519 (PublicKey)
-import Std.Array
 import Std.Bytes (Bytes)
 import Std.Set (Set)
 import Std.Time (Duration, Instant)

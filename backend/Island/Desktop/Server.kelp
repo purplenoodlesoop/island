@@ -6,7 +6,17 @@
 /// who may. Who it is that asks comes from the kernel, never from the request.
 
 import Island.Desktop.Config (Config)
-import Island.Desktop.Helper (Callers, Delivery, Files, Helper, Secrets, Settings, Ticket, User, Work)
+import Island.Desktop.Helper (
+  Callers,
+  Delivery,
+  Files,
+  Helper,
+  Secrets,
+  Settings,
+  Ticket,
+  User,
+  Work
+)
 import Island.Desktop.Message
 import Island.Desktop.Problem
 import Island.Desktop.Reply
@@ -15,7 +25,6 @@ import Island.Desktop.Step (Event)
 import Lib.Ip (Ip)
 import Lib.LocalSocket (Caller, Callers, Connection, Listen, SocketError)
 import Lib.Unix (UserId)
-import Std.Array
 import Std.Bytes (Bytes)
 import Std.Chan (Chan)
 import Std.Log (Log)

@@ -1,6 +1,6 @@
 /// Servers of a test, which need a moment to start.
 
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Rpc (RpcError, Status)
 import Lib.Rpc.Client (Options, Target)
 import Std.Task

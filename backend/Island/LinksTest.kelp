@@ -4,7 +4,6 @@ import Island.Links (Change, Life, Links, Reading, Standing, Transition)
 import Island.TestKeys
 import Lib.Ip (Endpoint)
 import Lib.X25519 (PublicKey)
-import Std.Array
 import Std.Test
 import Std.Time (Instant)
 

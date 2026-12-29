@@ -6,11 +6,10 @@ import Island.Home.Home (Duty, Home, PairKeys, Trial)
 import Island.HomeSignature (HomeSignature)
 import Island.Pair (Answer, Offer)
 import Island.PairMessage
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Hash
 import Lib.MlKem (Encapsulated)
 import Lib.X25519 (PublicKey)
-import Std.Array
 import Std.Log (Log)
 import Std.Map
 import Std.Time (Duration, Instant)

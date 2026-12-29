@@ -25,7 +25,6 @@ import Lib.Rpc.Client (Security)
 import Lib.WireGuard (Device, WireGuard)
 import Lib.X25519 (PrivateKey)
 import Linux.OwnInterface
-import Std.Array
 import Std.Log (Log)
 import Std.Task
 import Std.Time (Clock)

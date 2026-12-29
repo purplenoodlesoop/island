@@ -5,7 +5,7 @@ import Island.EdgeCall (EdgeAccess)
 import Island.Listing (Start)
 import Island.Member.Beside (Outside, Route)
 import Island.PairMessage
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Ip (Endpoint, Ip)
 import Lib.Protobuf (Message)
 import Lib.Rpc (Address, RpcError, Status, Unary)

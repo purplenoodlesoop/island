@@ -8,7 +8,7 @@ import Island.Ssh.ClientFiles (LocalUser)
 import Island.Ssh.Keygen (KeygenError)
 import Island.SshIdentity
 import Island.Trouble (Trouble)
-import Island.Wire (CertificateKind)
+import Island.V1.Island as Wire (CertificateKind)
 import Lib.Command (Commands)
 import Lib.Ip (Endpoint)
 import Lib.Rpc (Address, RpcError)
@@ -19,7 +19,6 @@ import Std.Bytes (Bytes)
 import Std.File (FileError)
 import Std.Log (Log)
 import Std.String
-import Std.Task
 import Std.Time (Clock, Duration)
 
 type Keeping(

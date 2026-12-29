@@ -6,8 +6,6 @@ import Island.Listing (Listing)
 import Island.TestKeys
 import Lib.Ip (Endpoint)
 import Lib.X25519 (PublicKey)
-import Std.Array
-import Std.Bytes (Bytes)
 import Std.Set
 import Std.Time (Instant)
 

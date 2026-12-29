@@ -2,9 +2,7 @@
 
 import Island.Apps.Filter (Edge)
 import Island.Apps.Packet
-import Island.EdgeFilter
 import Island.EdgeFilterTest
-import Lib.Ip (Ip)
 import Lib.PacketRules (Rule)
 import Std.Array
 import Std.Bytes (Bytes)

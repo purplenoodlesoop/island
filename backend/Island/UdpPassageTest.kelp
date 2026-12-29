@@ -8,7 +8,6 @@ import Std.Bytes
 import Std.String
 import Std.Task
 import Std.Time (Duration)
-import Std.UInt16
 
 whatOnePartySendsReachesTheOther[Test, Go, Async]() {
   local = TestKeys.found(Ip.parse("127.0.0.1"))

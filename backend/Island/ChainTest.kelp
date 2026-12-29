@@ -5,7 +5,7 @@ import Island.Pool (Pool)
 import Island.Roster (Policy, Roster)
 import Island.RosterMessage
 import Island.TestKeys (Signer)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Base64
 import Std.Set
 

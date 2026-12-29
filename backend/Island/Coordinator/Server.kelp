@@ -15,7 +15,6 @@ import Lib.Rpc (RpcError)
 import Lib.Sqlite (Sqlite, SqliteError)
 import Island.UdpPassage (Passage)
 import Lib.WireGuard (WireGuard)
-import Std.Array
 import Std.Chan (Chan)
 import Std.Log (Log)
 import Std.Map (Map)

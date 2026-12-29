@@ -7,7 +7,7 @@ import Island.Network (Network)
 import Island.Pool (Pool)
 import Island.Roster (Policy)
 import Island.RosterMessage
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Ip (Ip)
 import Lib.Protobuf (ProtobufError)
 import Lib.X25519 (PublicKey)

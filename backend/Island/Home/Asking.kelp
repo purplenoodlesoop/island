@@ -4,13 +4,12 @@
 import Island.EdgeCall (EdgeAccess)
 import Island.Home.Beside (Outside)
 import Island.Ssh.Authority
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Command (Commands)
 import Lib.Http (Http, Patience, Response, Status)
 import Lib.Ip (Ip)
 import Lib.Url (Url)
 import Std.File
-import Std.String
 import Std.Task
 import Std.Time (Duration)
 

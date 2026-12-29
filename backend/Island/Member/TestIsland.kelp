@@ -15,7 +15,7 @@ import Island.Pool (Pool)
 import Island.Roster (Member, Policy, Roster)
 import Island.RosterMessage
 import Island.TestKeys (Signer)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Ip (Endpoint, Ip)
 import Lib.Key (Key)
 import Lib.MlKem (Encapsulated)

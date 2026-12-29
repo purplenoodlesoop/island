@@ -17,11 +17,9 @@ import Island.Roster (Member)
 import Island.RosterMessage
 import Island.TestKeys
 import Island.Trouble (Trouble)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Rpc (RpcError, Status)
-import Std.Array
 import Std.File (FileError)
-import Std.String
 
 aDeviceIsAdmittedAndRenamed[Test, Go]() {
   with island = onIsland()

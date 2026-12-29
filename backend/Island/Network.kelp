@@ -9,7 +9,7 @@ import Island.Digest (NetworkDigest, RosterDigest)
 import Island.LockKey (LockKey, Role)
 import Island.Pool (Pool)
 import Island.Statement
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Certificate
 import Lib.Ed25519
 import Lib.Hash

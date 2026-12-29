@@ -5,7 +5,6 @@ import Island.Coordinator.Edge (Edge, Enrolled)
 import Lib.Key (Key)
 import Lib.WireGuard (Peer, PeerChange, PeerSetting)
 import Lib.X25519 (PublicKey)
-import Std.Array
 import Std.Map (Map)
 
 /// What the interface needs after the edge came from one state to another. A link that gets another

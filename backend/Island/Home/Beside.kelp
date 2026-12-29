@@ -11,7 +11,7 @@ import Island.Home.Home (Duty, Home, Revocation)
 import Island.HomeSignature (HomeSignature)
 import Island.Ssh.Certifying (Order)
 import Island.Ssh.Keygen (KeygenError)
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Ip (Ip)
 import Lib.Key (Key)
 import Lib.MlKem (Encapsulated)

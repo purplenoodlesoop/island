@@ -4,7 +4,6 @@ import Island.Destination (Destination)
 import Lib.Ip (Ip, Prefix)
 import Lib.Key (Key)
 import Lib.X25519 (PrivateKey, PublicKey)
-import Std.Array
 import Std.Int
 import Std.String
 import Std.UInt16

@@ -10,16 +10,14 @@ import Island.Ssh.Ledger (Ledger)
 import Island.Ssh.Machine (Authority, Keeping)
 import Island.SshIdentity (Holder, NamedMachine)
 import Island.TestKeys
-import Island.Wire
+import Island.V1.Island as Wire
 import Lib.Command (Commands)
 import Lib.Ip (Endpoint)
 import Lib.Rpc (RpcError, Status)
 import Lib.Ssh (Certificate)
 import Lib.Unix
-import Std.Array
 import Std.File (FileError)
 import Std.Log (Log)
-import Std.String
 import Std.Time (Clock, Instant)
 
 aRoundCertifiesTheHostAndTellsSshWhomToBelieve[Test, Go, Async]() {

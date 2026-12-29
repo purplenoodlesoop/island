@@ -1,19 +1,25 @@
 /// A helper for tests, whose files and system only remember. Home is device 1, the edge device 3 and
 /// this device number 10. Its time starts at `start`.
 
-import Island.Desktop.Helper (Delivery, Files, Helper, Interface, Settings, Ticket, Tunnel, User, Work)
+import Island.Desktop.Helper (
+  Delivery,
+  Files,
+  Helper,
+  Interface,
+  Settings,
+  Ticket,
+  Tunnel,
+  User,
+  Work
+)
 import Island.Desktop.News (News)
 import Island.Desktop.Reply (Reply)
 import Island.Desktop.Request (Request)
 import Island.Desktop.Step (Event)
 import Island.Desktop.Unguessable
 import Island.TestKeys
-import Island.TunnelConfig (TunnelConfig)
 import Lib.InterfaceName (InterfaceIndex)
-import Lib.X25519 (PublicKey)
-import Std.Array
 import Std.Bytes (Bytes)
-import Std.File (FileError)
 import Std.Json
 import Std.Log (Log)
 import Std.Map (Map)

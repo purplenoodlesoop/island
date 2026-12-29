@@ -4,7 +4,6 @@ import Island.WantedPeer (Aim, WantedPeer)
 import Lib.Ip (Endpoint)
 import Lib.WireGuard (Peer, PeerChange, PeerSetting)
 import Lib.X25519 (PublicKey)
-import Std.Array
 import Std.Map (Map)
 import Std.Time
 

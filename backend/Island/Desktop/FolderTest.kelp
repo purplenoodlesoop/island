@@ -5,7 +5,6 @@ import Island.Desktop.Helper (Files)
 import Lib.Unix
 import Std.Bytes (Bytes)
 import Std.File (FileError)
-import Std.String
 
 onlyTheOwnerReadsWhatIsKept[Test, Go]() {
   modes = inFolder((folder) -> {

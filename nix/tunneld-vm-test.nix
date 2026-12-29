@@ -3,6 +3,7 @@
   lib,
   module,
   pkgs,
+  runTest,
   programs,
   ...
 }:
@@ -27,7 +28,7 @@ let
   };
 in
 {
-  island-tunneld-vm = pkgs.testers.runNixOSTest {
+  island-tunneld-vm = runTest {
     name = "island-tunneld";
 
     nodes = {

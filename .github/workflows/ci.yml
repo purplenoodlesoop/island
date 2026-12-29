@@ -18,13 +18,13 @@ concurrency:
 
 jobs:
   check:
-    uses: purplenoodlesoop/core-flake/.github/workflows/check.yml@master
+    uses: purplenoodlesoop/core-flake/.github/workflows/check.yml@7157be1b0a8612863855d2ef44423f3369aa03e2
     with:
       parts: '["app","app-apk","backend-neighbours","backend-release-1","backend-release-2","backend-release-3","backend-release-4","backend-release-5","backend-release-6","backend-steps","checks","island-bundle-vm","island-changes-vm","island-drain-vm","island-lan-dialled-vm","island-lan-direct-vm","island-lan-machine-vm","island-nat-direct-vm","island-ssh-vm","island-standby-vm","island-tunneld-vm","island-vm"]'
       minutes: 45
 
   bundles:
-    uses: purplenoodlesoop/core-flake/.github/workflows/elsewhere.yml@master
+    uses: purplenoodlesoop/core-flake/.github/workflows/elsewhere.yml@7157be1b0a8612863855d2ef44423f3369aa03e2
     with:
       name: bundles
       machine: ubuntu-24.04-arm
@@ -36,7 +36,7 @@ jobs:
     concurrency: release-published
     permissions:
       contents: write
-    uses: purplenoodlesoop/core-flake/.github/workflows/release.yml@master
+    uses: purplenoodlesoop/core-flake/.github/workflows/release.yml@7157be1b0a8612863855d2ef44423f3369aa03e2
     with:
       name: published
       systems: '["aarch64-darwin","aarch64-linux","x86_64-linux"]'

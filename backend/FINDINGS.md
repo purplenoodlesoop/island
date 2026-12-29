@@ -1,8 +1,7 @@
 # What Kelp made hard
 
 Written while writing this backend, for the language and its library to learn
-from. Each entry has what was written and what should have been. Until December 2026
-the backend was in Haskell.
+from. Each entry has what was written and what should have been.
 
 ## Open
 
@@ -20,8 +19,8 @@ takes bytes. Wished for: `Go.bytesAsString`, usable only as an argument to Go.
 a variant has no such thing. The desktop app's protocol has a call, an answer and a piece
 of news named `state`, and two types of one module cannot both have a `State`. Each got a
 module of its own, which reads well: `Reply.State`, `News.State`. The code `nolock` had
-to become a variant `Nolock`. With `VariantAsField`, the three hundred lines of JSON of
-the Haskell helper became the types themselves.
+to become a variant `Nolock`. With `VariantAsField`, three hundred lines of JSON became the types
+themselves.
 
 **Whether an `Option` has a value cannot be asked of every value.** `helper.tunnel != None`
 is refused when the tunnel holds a private key, which has no `Eq`, though the question
@@ -133,5 +132,4 @@ the implementation is another Go package than the interface. Mended in Kelp.
   copied without the time it depends on.
 - Derived JSON read `deployment.json` and wrote the log store's format on the
   first run.
-- 150,000 random cases agree with the Haskell core.
 - Checking an unchanged module takes 0.03 s; the first tests ran in under 2 s.

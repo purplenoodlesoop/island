@@ -6,7 +6,10 @@ import Island.Interface
 import Island.Member.Beside (Jobs, Outside, Secrets, Turn, Work)
 import Island.Member.Node (EdgePins, Node, Settings)
 import Island.Member.Peers
+import Island.Member.Rosters
 import Island.Member.Step (NodeMethod)
+import Island.NamesFile (NamesFile)
+import Island.Roster (Member)
 import Island.Serving (Event)
 import Lib.InterfaceName (InterfaceName)
 import Lib.Rpc (RpcError)
@@ -15,6 +18,7 @@ import Lib.WireGuard (Device, PeerChange, WireGuard)
 import Std.Array
 import Std.Bytes (Bytes)
 import Std.Chan (Chan)
+import Std.File (FileError)
 import Std.Log (Log)
 import Std.Map (Map)
 import Std.Task
@@ -25,13 +29,25 @@ import Std.Time (Clock)
 type Source<r> = fn[Go, Async, Log, r](fn[Async](Turn))
 
 /// What a device starts with: its settings, the edge for a member, and its WireGuard interface.
-type Start(Settings settings, Option<EdgePins> edge, InterfaceName interface, Device device)
+/// `names` is there for a member that keeps a file of the island's names.
+type Start(
+  Settings settings,
+  Option<EdgePins> edge,
+  InterfaceName interface,
+  Device device,
+  Option<NamesFile> names
+)
 
 type _Order = _Begin(Int number, Work work) | _End(Int number)
 
 // What stays the same while it runs. `moved` takes the network descriptor that the roster names, once
 // it is another one.
-type _Running(InterfaceName interface, Chan<_Order> orders, Chan<Bytes> moved)
+type _Running(
+  InterfaceName interface,
+  Option<NamesFile> names,
+  Chan<_Order> orders,
+  Chan<Bytes> moved
+)
 
 /// Takes part in the island until the program is told to stop, or until the roster names another
 /// network descriptor, which it then returns. The neighbours' peers are gone afterwards, so that
@@ -41,9 +57,9 @@ Option<Bytes> run[Go, Async, WireGuard, Outside, Secrets, Clock, Log, Fail<RpcEr
   Array<(Listen, Array<NodeMethod>)> servers,
   Array<Source<r>> outside
 ) {
-  Start(settings, edge, interface, device) = start
+  Start(settings, edge, interface, device, names) = start
   node = settings.start(edge, device, Clock.now())
-  running = _Running(interface, orders = Chan.make(64), moved = Chan.make(1))
+  running = _Running(interface, names, orders = Chan.make(64), moved = Chan.make(1))
   work = (fn[Async](Turn) give) -> _work(running.orders, give)
   using(
     () -> (),
@@ -83,7 +99,7 @@ _work[Go, Async, Outside](Chan<_Order> orders, fn[Async](Turn) give) {
 // WireGuard changes before anybody is called or answered. When it fails, whoever waits is not told
 // that all is well. The next look puts a neighbour right, and a new key the links to home and the
 // edge.
-(Array<Told>, Node) _follow[Async, WireGuard, Secrets, Clock, Log](
+(Array<Told>, Node) _follow[Go, Async, WireGuard, Secrets, Clock, Log](
   _Running running,
   Node before,
   Event<Turn, NodeMethod> event
@@ -93,6 +109,9 @@ _work[Go, Async, Outside](Chan<_Order> orders, fn[Async](Turn) give) {
     Jobs.cancel(number) -> State.update((all) -> all ++ [_End(number)])
   })
   isInLine = Interface.change(running.interface, _changes(running.interface, before, after))
+  if Rosters.members(before) != Rosters.members(after) {
+    running.names.forEach((file) -> _write(file, Rosters.members(after)))
+  }
   given.forEach((order) -> running.orders.send(order))
   if before.moved == None { after.moved.forEach((network) -> running.moved.send(network)) }
   (Interface.honest(told, isInLine), after)
@@ -112,7 +131,10 @@ Array<PeerChange> _changes[WireGuard, Log](InterfaceName interface, Node before,
   }
 }
 
-(Array<Told>, Node) _look[Async, WireGuard, Secrets, Clock, Log](_Running running, Node before) {
+(Array<Told>, Node) _look[Go, Async, WireGuard, Secrets, Clock, Log](
+  _Running running,
+  Node before
+) {
   match Interface.read(running.interface) {
     Some(device) -> {
       (told, after) = running._follow(before, Happened(Step.looked(device.peers)))
@@ -120,6 +142,14 @@ Array<PeerChange> _changes[WireGuard, Log](InterfaceName interface, Node before,
       (told, after)
     },
     None -> ([], before)
+  }
+}
+
+// Names that cannot be written are no reason to give up the links.
+_write[Go, Log](NamesFile file, Array<Member> members) {
+  match try(() -> file.write(members)) {
+    Ok(()) -> (),
+    Err(error) -> Log.error("the names were not written: ${error.errorMessage()}", [])
   }
 }
 

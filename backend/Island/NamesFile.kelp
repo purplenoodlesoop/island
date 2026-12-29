@@ -1,0 +1,21 @@
+/// The members' names for a resolver, a line for each: `10.20.0.11 laptop.island`. Home writes them
+/// for the whole island. A member can keep its own, which it takes from the signed roster, so that names
+/// need neither home nor the edge.
+
+import Island.Roster (Member)
+import Lib.Unix
+import Std.Array
+import Std.Bytes
+import Std.File (FileError)
+import Std.String
+
+/// Where they are, and what they all end in.
+type NamesFile(String path, String domain)
+
+/// Everybody may read it, whatever umask the program was started with.
+write[Go, Fail<FileError>](NamesFile file, Array<Member> members) {
+  lines = members.map((member) ->
+    "${member.address.format()} ${member.name.labelOf().formatLabel()}.${file.domain}\n"
+  )
+  Unix.replace(file.path, Bytes.fromString(String.join(lines, "")), Unix.readable)
+}

@@ -13,6 +13,7 @@ import Island.Member.Beside (Secrets)
 import Island.Member.Node (EdgePins, Settings)
 import Island.Member.Server (Source)
 import Island.Member.Step (NodeMethod)
+import Island.NamesFile (NamesFile)
 import Island.Network (DirectoryKey, Hub, Network)
 import Island.Trouble (Trouble)
 import Lib.Ed25519
@@ -41,7 +42,9 @@ type Following(
   InterfaceName interface,
   /// The key that enrolment gave the link to the edge.
   Key edgeBase,
-  Duration rotateEvery
+  Duration rotateEvery,
+  /// Where to keep the names of the island's members, for a resolver of this machine.
+  Option<NamesFile> names
 )
 
 type Pins =
@@ -87,7 +90,8 @@ follow[Working](Following options, Sources sources) {
     settings = Settings(...settings, every = options.rotateEvery),
     edge = Some(edge),
     interface = options.interface,
-    device = own.device
+    device = own.device,
+    names = options.names
   )
   match (options.pins, _run(start, access, [], sources)) {
     (Described(path), Some(network)) -> {
@@ -123,7 +127,8 @@ _machine[Working](Serving options, Network network, Sources sources) {
     ),
     edge = None,
     interface = options.interface,
-    device = own.device
+    device = own.device,
+    names = None
   )
   port = network.hub.port
   access = Access(home = network.hub.address, port, edge = None, enrolment = None)

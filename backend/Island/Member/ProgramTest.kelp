@@ -48,7 +48,8 @@ follows[Program.Working](String path) {
       pins = Described(path),
       interface = TestKeys.island,
       edgeBase = TestKeys.sharedKey(10),
-      rotateEvery = Time.minutes(2)
+      rotateEvery = Time.minutes(2),
+      names = None
     ),
     [still]
   )

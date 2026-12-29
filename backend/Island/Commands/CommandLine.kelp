@@ -9,6 +9,7 @@ import Island.Desktop.CommandLine as Desktop
 import Island.LockKey (Fingerprint)
 import Island.Member.Program (Following, GivenPins, Pins, Serving)
 import Island.Name (Name)
+import Island.NamesFile (NamesFile)
 import Island.Roster (Member)
 import Island.Ssh.ClientFiles (LocalUser)
 import Island.Ssh.Machine (Keeping)
@@ -90,7 +91,9 @@ type _Follow(
   Option<GivenPins> pins,
   InterfaceName interface,
   Secret<String> edgeBase,
-  Int rotateEvery
+  Int rotateEvery,
+  Option<String> names,
+  String domain
 )
 
 instance FromFlag<_Follow> {
@@ -109,7 +112,12 @@ instance FromFlag<_Follow> {
       network = Flags.of("FILE", "The network file that `island join` wrote"),
       interface = Flags.about("The WireGuard interface"),
       edgeBase = Flags.of("KEY", "The key that joining gave the link to the edge"),
-      rotateEvery = Flags.of("SECONDS", "How long a key is used").or(120)
+      rotateEvery = Flags.of("SECONDS", "How long a key is used").or(120),
+      names = Flags.of(
+        "FILE",
+        "Keep the members' names here for a resolver, from the signed roster, so that they need no hub"
+      ),
+      domain = Flags.about("The domain of those names").or("island")
     ))
   }
 }
@@ -117,7 +125,7 @@ instance FromFlag<_Follow> {
 Command<Request> _follow = Flags.command(
   "follow",
   "Move the hub peer to wherever the coordinator says it is.",
-  (_Follow(network, pins, interface, edgeBase, rotateEvery)) -> Follow(Following(
+  (_Follow(network, pins, interface, edgeBase, rotateEvery, names, domain)) -> Follow(Following(
     pins = match (network, pins) {
       (Some(path), None) -> Described(path),
       (None, Some(given)) -> Given(given),
@@ -125,7 +133,8 @@ Command<Request> _follow = Flags.command(
     },
     interface,
     edgeBase = Key.parse(edgeBase).orFail(Misuse(reason = "--edge-base takes a key in base64")),
-    rotateEvery = Time.seconds(rotateEvery)
+    rotateEvery = Time.seconds(rotateEvery),
+    names = names.map((path) -> NamesFile(path, domain))
   ))
 )
 

@@ -14,6 +14,7 @@
 import Island.Approval (Approved, SignedRoster)
 import Island.EdgeKeys (EdgeKeys)
 import Island.Home.Home (Home, PairKeys, Settings, Trial)
+import Island.NamesFile (NamesFile)
 import Island.RosterMessage
 import Island.Ssh.Ledger
 import Island.Trouble (Trouble)
@@ -69,16 +70,12 @@ save[Go, Fail<FileError>](Places places, Home before, Home after) {
 
 /// Writes the files that others read.
 tell[Go, Fail<FileError>](Places places, Home home) {
-  members = home.members().map((member) -> (member, member.name.labelOf().formatLabel()))
-  // Everybody may read them, whatever umask the program was started with.
-  publish = (String path, Array<String> lines) ->
-    Unix.replace(path, Bytes.fromString(_lines(lines)), Unix.readable)
-  publish(
-    places.names,
-    members.map(((member, name)) -> "${member.address.format()} ${name}.${home.settings.domain}")
-  )
+  NamesFile(path = places.names, domain = home.settings.domain).write(home.members())
+  lines =
+    home.members().map((member) -> "${member.publicKey} ${member.name.labelOf().formatLabel()}")
+  // Everybody may read it, whatever umask the program was started with.
   places.drainMembers.forEach((path) ->
-    publish(path, members.map(((member, name)) -> "${member.publicKey} ${name}"))
+    Unix.replace(path, Bytes.fromString(_lines(lines)), Unix.readable)
   )
 }
 

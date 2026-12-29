@@ -5,6 +5,7 @@ import Island.Commands.Join (Way)
 import Island.Commands.RosterCommand (Change)
 import Island.Commands.Signing (Signers)
 import Island.Member.Program (Following, Pins)
+import Island.NamesFile (NamesFile)
 import Island.Ssh.Machine (Keeping)
 import Island.TestKeys
 import Lib.Base64
@@ -84,6 +85,11 @@ aMemberFollowsAFileOrPinsByHand[Test]() {
   match asked(["follow", "--network", "/n"] ++ common) {
     Ok(Follow(Following(pins = Described(path), rotateEvery, ...))) ->
       Test.assertEqual(("/n", Time.seconds(10)), (path, rotateEvery)),
+    else -> Test.assert(False)
+  }
+  match asked(["follow", "--network", "/n", "--names", "/names"] ++ common) {
+    Ok(Follow(Following(names, ...))) ->
+      Test.assertEqual(Some(NamesFile(path = "/names", domain = "island")), names),
     else -> Test.assert(False)
   }
   // The key is not repeated where a journal would keep it.

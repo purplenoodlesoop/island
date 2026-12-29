@@ -58,20 +58,6 @@ in
     # Some modules need Linux to compile.
     testedOn = "linux";
     installed = "release";
-    # Each release test is a build of a whole program. These two take as long as a job may.
-    jobs = {
-      backend-neighbours = [ "release-Island.Member.NeighboursTest" ];
-      backend-steps = [ "release-Island.Member.StepTest" ];
-    };
-    releaseJobs = 6;
-    long = [
-      "Island.Commands.EdgeCommandsTest"
-      "Island.Commands.JoinTest"
-      "Island.Commands.SigningTest"
-      "Island.Coordinator.ServerTest"
-      "Island.Coordinator.StepTest"
-      "Island.Home.StepTest"
-    ];
   };
 
   island = together parts.backend.programs;

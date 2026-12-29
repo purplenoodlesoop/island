@@ -31,7 +31,8 @@ let
     fi
     export ISLAND_DEVELOPMENT_TEAM
     if [ -z "''${ISLAND_APP_ID:-}" ]; then
-      ISLAND_UPDATES=''${ISLAND_UPDATES:-${updates.feed}}
+      ISLAND_UPDATES=''${ISLAND_UPDATES:-${updates.files}}
+      ISLAND_UPDATE_PUSH=''${ISLAND_UPDATE_PUSH:-${updates.push}}
       ISLAND_UPDATE_KEY=''${ISLAND_UPDATE_KEY:-${updates.key}}
     fi
     FLUTTER_ROOT=$(flutter-root)
@@ -41,7 +42,8 @@ let
     cd mobile
     flutter build macos --config-only --release --build-number="$(date +%s)" \
       --dart-define=ISLAND_APP_NAME="''${ISLAND_APP_NAME:-island}" \
-      --dart-define=ISLAND_UPDATES="''${ISLAND_UPDATES:-}"
+      --dart-define=ISLAND_UPDATES="''${ISLAND_UPDATES:-}" \
+      --dart-define=ISLAND_UPDATE_LINE="''${ISLAND_UPDATE_PUSH:+$ISLAND_UPDATE_PUSH/listen/''${ISLAND_APP_ID:-org.purplenoodlesoop.island}}"
     printf '%s\n' "ISLAND_APP_ID = ''${ISLAND_APP_ID:-org.purplenoodlesoop.island}" "ISLAND_APP_NAME = ''${ISLAND_APP_NAME:-island}" \
       "ISLAND_UPDATE_KEY = ''${ISLAND_UPDATE_KEY:-}" \
       > macos/Flutter/ephemeral/Identity.xcconfig
@@ -110,18 +112,21 @@ in
   };
 
   publish-update = task {
-    about = "Sign the newest release's APK, and the Mac app that macos-release made, as updates of the app, and put them onto that release; with a folder, into that instead";
+    about = "Sign the newest release's APK, and the Mac app that macos-release made, as updates of the app, put them onto that release and tell the open apps; with a folder, into that instead, and nobody is told";
     on = "darwin";
     tools = [
       inputs.molt.packages.${system}.molt
       pkgs.aapt
       pkgs.bash
       pkgs.coreutils
+      pkgs.curl
+      pkgs.diffutils
       pkgs.gh
       pkgs.gnugrep
       pkgs.gnused
     ];
     run = ''
+      export PUSH=${updates.push} FILES=${updates.files}
       exec bash ${./publish-update.sh} "$@"
     '';
   };

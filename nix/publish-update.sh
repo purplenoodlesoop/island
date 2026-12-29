@@ -1,11 +1,13 @@
 # Signs what a release holds as updates of the app and puts the signed documents beside it, together with
-# the Mac app that `macos-release` made here. What is already as it should be is left alone, so it may be
-# run again at any time, also after it broke off.
+# the Mac app that `macos-release` made here. Then the push service gets the documents, and tells every open
+# app at once. What is already as it should be is left alone, so it may be run again at any time, also after
+# it broke off.
 #
 #   publish-update            the newest release on GitHub
-#   publish-update <folder>   a folder instead, to see what would be there
+#   publish-update <folder>   a folder instead, to see what would be there; nobody is told
 #
-# MOLT_KEYS names the folder with the keys, which stays on this Mac.
+# MOLT_KEYS names the folder with the keys, which stays on this Mac. PUSH is the push service, and FILES the
+# address that the apps download from.
 set -euo pipefail
 
 app=org.purplenoodlesoop.island
@@ -54,7 +56,16 @@ put() {
 # A document without its signatures, of which no two are the same.
 said() { sed '/^$/q' "$1"; }
 
-# publish SYSTEM BUILD VERSION FILE: the file comes before the document that names it.
+# tell DOCUMENT: once the apps can download what it names. The service takes the same document twice.
+tell() {
+  [ -z "$folder" ] || return 0
+  cmp -s <(curl -fsSL "$FILES/$(basename "$1")") "$1" ||
+    fail "$FILES does not have $(basename "$1") of $tag, so no app is told: is $tag the newest release?"
+  molt publish "$1" "$PUSH"
+}
+
+# publish SYSTEM BUILD VERSION FILE: the file comes before the document that names it. The document stays
+# beside it, because the apps up to 0.5.1 look for it there.
 publish() {
   local file=$4 document name before
   document=$(molt sign "$keys" "$app" "$1" "$2" "$3" "$file")
@@ -63,6 +74,7 @@ publish() {
     take "$name" "$work/before"
     before=$(sed -n 's/^build //p' "$work/before/$name")
     if [ "$(said "$work/before/$name")" = "$(said "$document")" ] && has "$(basename "$file")"; then
+      tell "$work/before/$name"
       printf '%s: build %s (%s) is there already\n' "$1" "$2" "$3"
       return
     fi
@@ -71,6 +83,7 @@ publish() {
   # The APK that was taken from there is not sent back.
   [ "$1" = android ] || put "$file"
   put "$document"
+  tell "$document"
   printf '%s: build %s (%s) is out\n' "$1" "$2" "$3"
 }
 

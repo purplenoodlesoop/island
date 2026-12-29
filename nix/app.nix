@@ -16,7 +16,8 @@ let
   name = given "ISLAND_APP_NAME" "island";
   deployment = given "ISLAND_DEPLOYMENT" null;
   unlessOwn = value: if builtins.getEnv "ISLAND_APP_ID" != "" then "" else value;
-  feed = given "ISLAND_UPDATES" (unlessOwn updates.feed);
+  files = given "ISLAND_UPDATES" (unlessOwn updates.files);
+  push = given "ISLAND_UPDATE_PUSH" (unlessOwn updates.push);
   key = given "ISLAND_UPDATE_KEY" (unlessOwn updates.key);
 in
 {
@@ -26,7 +27,8 @@ in
     messages = parts.contract;
     defines = {
       ISLAND_APP_NAME = name;
-      ISLAND_UPDATES = feed;
+      ISLAND_UPDATES = files;
+      ISLAND_UPDATE_LINE = if push == "" then "" else "${push}/listen/${id}";
     };
     files = {
       "packages/molt" = updates.molt;
@@ -59,7 +61,7 @@ in
       else
         echo "No mobile/assets/deployment.json: building the public app, which joins from an invitation." >&2
       fi
-      if [ -n "''${ISLAND_APP_ID:-}''${ISLAND_APP_NAME:-}''${ISLAND_UPDATES:-}''${ISLAND_UPDATE_KEY:-}" ]; then
+      if [ -n "''${ISLAND_APP_ID:-}''${ISLAND_APP_NAME:-}''${ISLAND_UPDATES:-}''${ISLAND_UPDATE_PUSH:-}''${ISLAND_UPDATE_KEY:-}" ]; then
         impure=(--impure)
       fi
       built=$(nix build "''${impure[@]}" --no-link --print-out-paths .#packages.x86_64-linux.app-apk)

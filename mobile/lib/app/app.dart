@@ -19,7 +19,7 @@ class IslandApp extends StatefulWidget {
 }
 
 class _IslandAppState extends State<IslandApp> {
-  final _scope = Scope(overrides: updatesAt.isEmpty ? {} : updates);
+  final _scope = Scope(overrides: updatesItself ? updates : {});
   late final AppLifecycleListener _lifecycle;
 
   @override
@@ -27,7 +27,7 @@ class _IslandAppState extends State<IslandApp> {
     super.initState();
     _scope.read(following);
     followStarted(_scope);
-    if (updatesAt.isNotEmpty) {
+    if (updatesItself) {
       _scope
         ..read(tapped)
         ..read(update);

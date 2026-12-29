@@ -1,5 +1,6 @@
+import "dart:async";
+
 import "package:caffeine/caffeine.dart";
-import "package:island/follow/follower.dart";
 import "package:island/follow/local.dart";
 import "package:island/island/store/extension.dart";
 import "package:island/island/store/following.dart";
@@ -17,23 +18,42 @@ final way = Store<Way>.derive(
   ),
 );
 
-/// Since when nothing has happened to the way, the network or the device's
-/// sleep.
-final calmSince = Store<DateTime>.accum((ctx) {
-  DateTime now() => ctx.read(wallClock)();
-  ctx
-    ..on(way).set((_) => now())
-    ..on(networkChanged).set((_) => now())
-    ..on(deviceWoke).set((_) => now());
-  return now();
-});
+final _busy = Store<bool>.derive(
+  (ctx) =>
+      way(ctx).moving || joining(ctx) is JoiningWorking || actionRunning(ctx),
+);
 
-extension Calm on StoreAcc<Object?> {
-  /// Whether replacing the app now cuts nothing short. A connection that has
-  /// been down for as long counts as calm: the next version may mend it.
-  bool calmFor(Duration time) =>
-      !read(way).moving &&
-      read(joining) is! JoiningWorking &&
-      !read(actionRunning) &&
-      read(wallClock)().difference(read(calmSince)) >= time;
+/// Whether replacing the app now cuts nothing short, unasked and after a tap.
+/// A connection that has been down for as long counts as calm: the next version
+/// may mend it.
+final calm = const Duration(minutes: 2).ofCalm;
+final calmForTap = const Duration(seconds: 10).ofCalm;
+
+extension Calm on Duration {
+  /// True once nothing has happened for so long to the way, the network or the
+  /// device's sleep, and false from the next time that something does.
+  Store<bool> get ofCalm {
+    final passed = Event<void>();
+    return Store.accum((ctx) {
+      Timer? waiting;
+      bool startOver() {
+        waiting?.cancel();
+        waiting = ctx.read(_busy) ? null : Timer(this, () => passed(ctx));
+        return false;
+      }
+
+      for (final source in <Source<Object?>>[
+        way,
+        _busy,
+        networkChanged,
+        deviceWoke,
+      ]) {
+        ctx.on(source).set((_) => startOver());
+      }
+      ctx
+        ..on(passed).set((_) => true)
+        ..on(ctx.dispose).run((_) => waiting?.cancel());
+      return startOver();
+    });
+  }
 }

@@ -294,8 +294,10 @@ Android application id and the Mac bundle identifier, by default
 tasks write both into
 `mobile/macos/Flutter/ephemeral/Identity.xcconfig`, which a later plain Xcode
 build keeps using until `flutter clean`. A build with an id of its own does not
-update itself, unless `ISLAND_UPDATES` names the address its signed updates are
-at and `ISLAND_UPDATE_KEY` the digest of the keys that sign them.
+update itself, unless `ISLAND_UPDATES` names the address that the files of its
+signed updates are at, `ISLAND_UPDATE_PUSH` the
+[push service](https://github.com/purplenoodlesoop/molt#running-the-push-service)
+that tells it of them, and `ISLAND_UPDATE_KEY` the digest of the keys that sign them.
 
 - **Android:** `nix run .#apk` builds a release APK in Nix's sandbox and writes
   `mobile/build/island.apk`. That needs x86_64 Linux: on a Mac, a remote builder.
@@ -378,19 +380,23 @@ makes the new one, and keeps its keys, membership and lock key.
 ### Releasing an update
 
 The apps on Android and the Mac update themselves with
-[molt](https://github.com/purplenoodlesoop/molt): they look at the newest release
-for a document signed with two keys, Ed25519 and ML-DSA-65, and install nothing
-that it does not name. The keys are on the releaser's Mac and never in the CI, so
+[molt](https://github.com/purplenoodlesoop/molt): an open app listens to the push
+service at `updates.yakov.codes`, which tells it of a document signed with two keys,
+Ed25519 and ML-DSA-65, and it installs nothing that such a document does not name.
+The keys are on the releaser's Mac and never in the CI, so
 an update goes out in this order:
 
 1. push the tag; the CI builds the release with the signed APK;
 2. `nix run .#macos-release`, from the same commit;
-3. `nix run .#publish-update`, which signs both as updates and uploads the Mac app
-   (`island-macos.zip`) and the documents. It takes the keys from `MOLT_KEYS`, by
-   default `~/.config/molt/keys`. Running it again does no harm, and with a folder
-   instead of the release it shows what it would put there.
+3. `nix run .#publish-update`, which signs both as updates, uploads the Mac app
+   (`island-macos.zip`) and the documents, and then gives the documents to the push
+   service. It takes the keys from `MOLT_KEYS`, by default `~/.config/molt/keys`.
+   Running it again does no harm, and with a folder instead of the release it shows
+   what it would put there and tells nobody.
 
-Until the third step no app sees the new release. A tag such as `v0.6.0-rc.1` is
+Until the third step no app sees the new release, and right after it all open ones do.
+Apps up to 0.5.1 look for the documents beside the release every half hour instead, so
+they go on being uploaded there. A tag such as `v0.6.0-rc.1` is
 never the newest release, so it reaches nobody by itself.
 
 | Path | What it is |

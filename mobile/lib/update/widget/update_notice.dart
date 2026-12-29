@@ -2,21 +2,24 @@ import "dart:io";
 
 import "package:flutter_caffeine/flutter_caffeine.dart";
 import "package:island/app/details.dart";
-import "package:island/app/name.dart";
 import "package:island/update/store/updating.dart";
 import "package:material_ui/material_ui.dart";
 import "package:molt/molt.dart";
 
-/// The next version, once there is one. A search that found nothing or failed
-/// is nobody's concern; a failure is shown to the one who tapped.
+/// The next version, once there is one. That there is none, or no way to hear
+/// of it, is nobody's concern; a failure is shown to the one who tapped.
 class UpdateNotice extends StatelessWidget {
   const UpdateNotice({super.key});
 
   @override
-  Widget build(BuildContext context) => updatesAt.isEmpty
+  Widget build(BuildContext context) => !updatesItself
       ? const SizedBox.shrink()
       : switch (context.state(update)) {
-          Available(:final release) => _Offer(release),
+          Available(:final release) => _Install(
+            Platform.isMacOS
+                ? "Relaunch to update"
+                : "Update to ${release.version}",
+          ),
           Fetching(:final progress) => _Line(
             "Downloading the update, ${(progress * 100).round()} %",
           ),
@@ -26,10 +29,10 @@ class UpdateNotice extends StatelessWidget {
         };
 }
 
-class _Offer extends StatelessWidget {
-  const _Offer(this.release);
+class _Install extends StatelessWidget {
+  const _Install(this.text);
 
-  final Release release;
+  final String text;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -42,11 +45,7 @@ class _Offer extends StatelessWidget {
             ..fire(updateTapped, null)
             ..fire(updateWanted, null);
         },
-        child: Text(
-          Platform.isMacOS
-              ? "Relaunch to update"
-              : "Update to ${release.version}",
-        ),
+        child: Text(text),
       ),
     ),
   );
@@ -77,11 +76,9 @@ class _Failure extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const _Line(
-        "The update was not installed. $appName looks for it again within half "
-        "an hour.",
-      ),
+      const _Line("The update was not installed."),
       Details("$error"),
+      const _Install("Try again"),
     ],
   );
 }

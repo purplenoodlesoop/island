@@ -617,7 +617,8 @@ let
     with subtest("the two replace their post-quantum key without home, and the edge has neither it nor what they say"):
         retry(lambda _: agree(_) is not None, timeout_seconds=60)
         first = agree(None)
-        retry(lambda _: agree(_) not in (None, first), timeout_seconds=120)
+        # A key is replaced when it is two minutes old, and then the two have to agree.
+        retry(lambda _: agree(_) not in (None, first), timeout_seconds=240)
         for key in (first, alpha.succeed(psk(delta_key)).strip()):
             edge.fail(f"wg show island preshared-keys | grep -qF '{key}'")
             edge.fail(f"grep -rqF '{key}' /var/lib/island /run/island")

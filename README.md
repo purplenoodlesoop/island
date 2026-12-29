@@ -13,6 +13,17 @@ their traffic.
 
 <p align="center"><img src="docs/app-home.png" width="300" alt="The island app: connected to home, listing every machine with its island address"></p>
 
+## Get the app
+
+| | |
+|---|---|
+| Mac | [island-macos.zip](https://github.com/purplenoodlesoop/island/releases/latest/download/island-macos.zip), notarized by Apple |
+| Android | [island-android-arm64.apk](https://github.com/purplenoodlesoop/island/releases/latest/download/island-android-arm64.apk) |
+| Linux, x86_64 | [island-linux-app-x86_64](https://github.com/purplenoodlesoop/island/releases/latest/download/island-linux-app-x86_64), one file: `chmod +x`, then `sudo ./island-linux-app-x86_64 tunneld install` |
+
+The apps for the Mac and Android update themselves. For the machines that run the network, begin with the
+[quick start](#quick-start).
+
 ## Why
 
 Most home networks sit behind an address that changes, so devices away from

@@ -15,7 +15,6 @@
     molt = {
       url = "github:purplenoodlesoop/molt";
       inputs.core-flake.follows = "core-flake";
-      inputs.nixpkgs.follows = "core-flake/nixpkgs";
     };
   };
 

@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { againstTheEdge, protocol, releases, repository } from "../links.ts";
+import { againstTheEdge, apps, protocol, releases, repository } from "../links.ts";
 import { Pixels } from "../scene/Pixels.tsx";
 import { Scene } from "../scene/Scene.tsx";
 import { chest, laptop, lighthouse, mark } from "../scene/sprites.ts";
@@ -244,8 +244,9 @@ export const Landing = () => (
           Set it up
         </a>
         <span>
-          NixOS as above, or <a href={releases}>single files</a> for any Linux. The app is for
-          Android, macOS and Linux.
+          NixOS as above, or <a href={releases}>single files</a> for any Linux. Get the app for{" "}
+          <a href={apps.mac}>Mac</a>, <a href={apps.android}>Android</a> or{" "}
+          <a href={apps.linux}>Linux</a>.
         </span>
       </p>
       <p class={s.young}>

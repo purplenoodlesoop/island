@@ -1,4 +1,4 @@
-# What a release has: the programs, each one file, for every system, and the APK. The app for macOS is
+# What a release has: the programs, each one file, for every system, the APK and the app for Linux. The app for macOS is
 # signed and notarized by the task `macos-release`, on the Mac of the one who releases it.
 {
   job,
@@ -33,6 +33,10 @@ in
       )
       // {
         "island-android-arm64.apk" = parts.app.apk;
+      }
+      # The one that a machine test installs and starts.
+      // lib.optionalAttrs (system == "x86_64-linux") {
+        "island-linux-app-x86_64" = "${parts.linux-app-bundle}/bin/island-linux";
       };
   };
 

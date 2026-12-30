@@ -9,8 +9,8 @@ import Island.V1.Island as Wire
 import Lib.Ip (Endpoint, Ip)
 import Lib.Protobuf (Message)
 import Lib.Rpc (Address, RpcError, Status, Unary)
-import Lib.Rpc.Client (Destination, Options, Security, Target)
-import Std.Time (Duration)
+import Lib.Rpc.Client (CallStreams, Calls, Destination, Options, Security, Target)
+import Std.Time (Clock, Duration)
 
 /// Where to call.
 type Access(
@@ -33,7 +33,7 @@ Duration patience = Time.seconds(15)
 Duration silence = Time.seconds(60)
 
 /// Handles `Outside`.
-a really[Go, Async, r](Access access, a fn[Outside, r]() action) {
+a really[Calls, CallStreams, Clock, Async, r](Access access, a fn[Outside, Clock, r]() action) {
   home = _island(access.home, access.port)
   match action() {
     Outside.watchDirectory(candidates, start, hear) ->
@@ -70,7 +70,7 @@ a really[Go, Async, r](Access access, a fn[Outside, r]() action) {
   }
 }
 
-_watchDirectory[Go, Async, Fail<RpcError>](
+_watchDirectory[CallStreams, Async, Fail<RpcError>](
   Target home,
   Array<Endpoint> candidates,
   Start start,
@@ -89,7 +89,7 @@ _watchDirectory[Go, Async, Fail<RpcError>](
   )
 }
 
-a _ask[Go, Async, Fail<RpcError>, Message<q>, Message<a>](
+a _ask[Calls, Async, Fail<RpcError>, Message<q>, Message<a>](
   Target target,
   Duration deadline,
   Unary<q, a> method,

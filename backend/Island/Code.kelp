@@ -3,9 +3,9 @@
 import Island.Statement
 import Lib.Hash
 import Lib.Hex
-import Lib.Key
 import Lib.Query (QueryValue)
 import Std.Bytes (Bytes)
+import Std.Random (Random)
 
 /// It has no `Show`.
 opaque type Code(String text)
@@ -34,8 +34,8 @@ instance QueryValue<Code> {
   }
 }
 
-Code random[Go]() {
-  Code(text = Hex.encode(Key.random().toBytes().expose().slice(0, 24)))
+Code random[Random]() {
+  Code(text = Hex.encode(Random.bytes(24)))
 }
 
 Token tokenOf(Code code) {

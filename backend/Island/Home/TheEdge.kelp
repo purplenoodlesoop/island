@@ -3,7 +3,7 @@
 
 import Island.Directory (Directory)
 import Island.EdgeKeys (EdgeKeys, Request)
-import Island.Home.Beside (Deciding, Jobs, Outside, Secrets, Turn, Work)
+import Island.Home.Beside (Deciding, Jobs, Outside, Signatures, Turn, Work)
 import Island.Home.Directories
 import Island.Home.Home (Duty, Home)
 import Island.Home.Pairing
@@ -16,6 +16,7 @@ import Lib.Key (Key)
 import Lib.MlKem
 import Lib.Rpc (RpcError, Status)
 import Std.Log (Log)
+import Std.Random (Random)
 import Std.Time (Duration, Instant)
 
 /// How long the edge goes by one directory. Members believe it for five minutes.
@@ -147,7 +148,7 @@ _rotate[Deciding]((Option<Request>, EdgeKeys) next) {
 }
 
 // The number and the secret of a new key.
-Result<RpcError, (UInt64, Key)> _agreed[Go, Outside]() {
+Result<RpcError, (UInt64, Key)> _agreed[Random, Outside]() {
   (own, kem) = MlKem.oneTime()
   with try()
   answer = Outside.rotate(Wire.RotateRequest(kemPublicKey = kem)).orRaise()

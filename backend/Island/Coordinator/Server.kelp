@@ -3,7 +3,7 @@
 
 import Island.Calls (Told)
 import Island.Coordinator.Config (Config)
-import Island.Coordinator.Edge (Deployment, Edge, Secrets)
+import Island.Coordinator.Edge (Deployment, Edge)
 import Island.Coordinator.Peers
 import Island.Coordinator.Served (EdgeMethod)
 import Island.Coordinator.Step (News)
@@ -29,7 +29,7 @@ type ServerError = NotStored(SqliteError) | NotServed(RpcError)
 type _Running(InterfaceName interface, Chan<Array<Passage>> passages)
 
 /// Serves devices, home and the edge's own command line until the program is told to stop.
-run[Go, Async, Sqlite, WireGuard, Deployment, Secrets, Clock, Random, Log, Fail<ServerError>](
+run[Go, Async, Sqlite, WireGuard, Deployment, Clock, Random, Log, Fail<ServerError>](
   Config config,
   Edge edge
 ) {
@@ -65,7 +65,6 @@ String errorMessage(ServerError error) {
   Async,
   WireGuard,
   Deployment,
-  Secrets,
   Clock,
   Random,
   Log,
@@ -83,7 +82,6 @@ String errorMessage(ServerError error) {
   Async,
   WireGuard,
   Deployment,
-  Secrets,
   Clock,
   Random,
   Log,

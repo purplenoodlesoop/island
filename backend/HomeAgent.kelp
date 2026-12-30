@@ -6,7 +6,7 @@ import Island.Commands.Operator
 import Island.Home.Config (Config)
 import Island.EdgeCall (EdgeAccess)
 import Island.Home.Asking (Others)
-import Island.Home.Beside (Outside, Secrets, Turn)
+import Island.Home.Beside (Outside, Signatures, Turn)
 import Island.Home.Dialling
 import Island.Home.PublicAddress
 import Island.Home.LogDrain
@@ -20,18 +20,20 @@ import Lib.Flags (Argument)
 import Lib.Http (ClientOptions)
 import Lib.InterfaceName (InterfaceName)
 import Lib.Ip
-import Lib.Key
 import Lib.Network (Interface)
-import Lib.Rpc.Client (Security)
+import Lib.Rpc.Client (CallStreams, Calls, Security)
 import Lib.WireGuard (WireGuard)
 import Linux.Keyed
 import Linux.OwnInterface
 import Std.Log (Log)
+import Std.Random (Random)
 import Std.Task
 import Std.Time (Clock)
 
 main[Go, Async]() {
   request = HomeCommands.commandLine.run()
+  with Random.run()
+  with Client.run()
   Trouble.runProgram(() -> match request {
     HomeCommands.Run(Argument(configuration)) -> _run(configuration),
     HomeCommands.Drain(Argument(configuration)) -> _drain(configuration),
@@ -42,7 +44,7 @@ main[Go, Async]() {
   })
 }
 
-_run[Go, Async, Fail<Trouble>](String path) {
+_run[Random, Calls, CallStreams, Go, Async, Fail<Trouble>](String path) {
   config = Config.load(path)
   config.tunnel.forEach((tunnel) -> Trouble.saying(OwnInterface.errorMessage, () ->
     Network.run(() -> WireGuard.run(() -> OwnInterface.bringUp(config.interface, tunnel)))
@@ -57,12 +59,15 @@ _run[Go, Async, Fail<Trouble>](String path) {
   Server.run(config, home, (give) -> _watchNetwork(config.interface, give))
 }
 
-_drain[Go, Async, Fail<Trouble>](String path) {
+_drain[Random, Go, Async, Fail<Trouble>](String path) {
   Journal.run(() -> Time.runClock(() -> _answerLimit.run(() -> LogDrain.run(path))))
 }
 
 // The real world behind the server's effects.
-a _really[Go, Async, r](Config config, a fn[Secrets, Outside, WireGuard, Clock, Log, r]() action) {
+a _really[Calls, CallStreams, Go, Async, r](
+  Config config,
+  a fn[Signatures, Outside, WireGuard, Clock, Log, r]() action
+) {
   edge = EdgeAccess(
     address = config.edge.ip,
     port = config.edge.port,
@@ -78,9 +83,7 @@ a _really[Go, Async, r](Config config, a fn[Secrets, Outside, WireGuard, Clock, 
   with _answerLimit.run()
   with others.really()
   match action() {
-    Secrets.unguessable() -> Key.random(),
-    Secrets.secretFor(key) -> key.encapsulate(),
-    Secrets.sign(message) -> config.signing.sign(message)
+    Signatures.sign(message) -> config.signing.sign(message)
   }
 }
 

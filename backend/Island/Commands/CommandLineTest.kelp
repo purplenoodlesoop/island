@@ -11,6 +11,7 @@ import Island.TestKeys
 import Lib.Base64
 import Lib.Flags (Stopped)
 import Lib.MlKem
+import Std.Random
 import Std.Time
 
 anInvitationIsAnArgumentOrAnOption[Test]() {
@@ -23,7 +24,8 @@ anInvitationIsAnArgumentOrAnOption[Test]() {
   )
 }
 
-anEdgeCanBeNamedByHand[Test, Go]() {
+anEdgeCanBeNamedByHand[Test]() {
+  with Random.runSeeded(1)
   (_, kem) = MlKem.oneTime()
   options = ["--host", "edge", "--port", "7443", "--edge-kem", Base64.encode(kem.toBytes())]
   match wayOf(options ++ ["--code", "c"]) {

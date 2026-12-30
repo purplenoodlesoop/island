@@ -15,9 +15,11 @@ import Lib.Base64
 import Lib.Flags (Argument)
 import Lib.Ip (Endpoint)
 import Lib.MlKem
+import Lib.Rpc.Client (Calls)
 import Lib.Rpc.Server (Listen)
 import Lib.Sqlite
 import Std.File (FileError)
+import Std.Random (Random)
 import Std.Task
 import Std.Time
 
@@ -37,6 +39,8 @@ anInvitationIsShownWithItsCode[Test, Go, Async]() {
 }
 
 aCoordinatorThatIsJustStartingIsWaitedFor[Test, Go, Async]() {
+  with Random.run()
+  with Client.run()
   answered = try(() -> File.temporary((folder) -> {
     edge = Running(folder, settings = TestEdge.settings())
     local = Plain(Endpoint(ip = TestKeys.found(Ip.parse("127.0.0.1")), port = 0))
@@ -88,6 +92,7 @@ onlyADeviceThatJoinedIsRevoked[Test, Go, Async]() {
 }
 
 theKeyOfEnrolmentIsMadeOnce[Test, Go]() {
+  with Random.runSeeded(1)
   folder = (String parent) -> "${parent}/kem"
   said = try(() -> File.temporary((parent) -> {
     keygen = () -> {
@@ -122,14 +127,14 @@ optionsComeInAnyOrder[Test]() {
   Test.assertEqual(Ok(EdgeCommands.Run(Argument("/c"))), asked("run /c"))
 }
 
-showLocks[Operator, Go, Async, Fail<Trouble>](String socket) {
+showLocks[Operator, Calls, Go, Async, Fail<Trouble>](String socket) {
   Listing(socket).showLocks()
 }
 
 // What a command says to the operator, given the edge's socket.
-Result<Trouble, Array<String>> asking[Go, Async](
+Result<Trouble, Array<String>> asking[Calls, Go, Async](
   Running edge,
-  fn[Operator, Go, Async, Fail<Trouble>](String) command
+  fn[Operator, Calls, Go, Async, Fail<Trouble>](String) command
 ) {
   (outcome, conversation) =
     SigningTest.conversing([], () -> try(() -> command("${edge.folder}/admin.sock")))

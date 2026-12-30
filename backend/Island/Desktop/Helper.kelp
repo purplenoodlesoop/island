@@ -117,15 +117,8 @@ effect Files {
   Result<FileError, ()> append(String name, String line)
 }
 
-/// What is drawn at random and has to be unguessable.
-effect Secrets {
-  PrivateKey tunnelKey(),
-  /// A key for one exchange, and its public half.
-  (OneTimeKey, MlKem.PublicKey) exchangeKey(),
-  /// A new secret for the owner of the key, and what tells it to them.
-  Encapsulated secretFor(MlKem.PublicKey key),
-  /// The 64 bytes that a lock key is made from.
-  Secret<Bytes> seeds(),
+/// Signs with a lock key.
+effect Signatures {
   Signature sign(SigningKey key, Bytes message)
 }
 

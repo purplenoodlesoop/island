@@ -7,7 +7,7 @@ import Island.Candidates
 import Island.Chain
 import Island.Directory (Directory, Heard, Seen, Service)
 import Island.DirectoryMessage
-import Island.Home.Beside (Secrets)
+import Island.Home.Beside (Signatures)
 import Island.Home.Home (Home, Report, Watcher)
 import Island.Home.Identity (Identity)
 import Island.Links
@@ -19,7 +19,7 @@ import Std.Array
 import Std.Time (Instant)
 
 /// Takes what a device says of itself and answers with its directory.
-Wire.HubDirectoryResponse directory[State<Home>, Secrets](
+Wire.HubDirectoryResponse directory[State<Home>, Signatures](
   Call<Identity> call,
   Wire.HubDirectoryRequest request
 ) {
@@ -43,7 +43,7 @@ watch[State<Home>, Callers](Call<Identity> call, Wire.WatchDirectoryRequest requ
 
 /// Sends every open stream what is news to its reader. A device that takes its stream is there, so
 /// what it said of itself still holds.
-show[State<Home>, Callers, Secrets](Instant now) {
+show[State<Home>, Callers, Signatures](Instant now) {
   home = State.get()
   watchers = home.watchers.show(
     now,
@@ -102,9 +102,9 @@ Directory forTheEdge(Home home, Instant now) {
 }
 
 /// The directory as it travels, with home's signature.
-Wire.SignedDirectory signed[Secrets](Directory current) {
+Wire.SignedDirectory signed[Signatures](Directory current) {
   bytes = DirectoryMessage.encode(current)
-  DirectoryMessage.toWire(bytes, Secrets.sign(DirectoryMessage.signedBytes(bytes)))
+  DirectoryMessage.toWire(bytes, Signatures.sign(DirectoryMessage.signedBytes(bytes)))
 }
 
 Array<PublicKey> _memberKeys(Home home) {

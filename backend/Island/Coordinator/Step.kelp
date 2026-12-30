@@ -3,7 +3,7 @@
 
 import Island.Calls (Call, Callers, Origin, Ticket, Told)
 import Island.Coordinator.Descriptors
-import Island.Coordinator.Edge (Deployment, Edge, Secrets)
+import Island.Coordinator.Edge (Deployment, Edge)
 import Island.Coordinator.Identity (Standing)
 import Island.Coordinator.LinkKeys
 import Island.Coordinator.Relay
@@ -26,7 +26,7 @@ type News =
   | Looked(Array<Peer>)
 
 /// What follows from an event.
-(Array<Told>, Edge) step[Deployment, Secrets, Random, Log](
+(Array<Told>, Edge) step[Deployment, Random, Log](
   Edge edge,
   Instant now,
   Event<News, EdgeMethod> event
@@ -53,7 +53,7 @@ type News =
   (told, after)
 }
 
-_answer[State<Edge>, Callers, Deployment, Secrets, Random, Log](
+_answer[State<Edge>, Callers, Deployment, Random, Log](
   Ticket ticket,
   Origin origin,
   EdgeMethod method,

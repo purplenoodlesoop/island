@@ -14,6 +14,7 @@ import Lib.MlKem
 import Lib.Rpc (RpcError, Status)
 import Lib.WireGuard
 import Std.Array
+import Std.Random (Random)
 import Std.Time
 
 // ---------------------------------------------------------------------------
@@ -42,7 +43,7 @@ aMemberThatSleptIsWholeWithinFiveSeconds[Test, Go, Async]() {
 }
 
 // The device looks every second, and a start of the link after the lost ones gets its handshake.
-reached[Test, State<Story>, Go](Int device, Int lost, Int woke, Int until) {
+reached[Test, State<Story>, Random](Int device, Int lost, Int woke, Int until) {
   Array.range(woke, until).forEach((second) -> {
     starts = TestStory.restartsOf(device, woke)
     isShaken = match TestStory.peer(device) {
@@ -153,7 +154,7 @@ twoRejoinsInOneSecondAreIssuedOneAfterTheOther[Test, Go, Async]() {
   Test.assertEqual(first + 1, issued())
 }
 
-Int issued[State<Story>, Go, Async]() {
+Int issued[State<Story>, Random, Go, Async]() {
   match TestStory.asks(Rejoining) {
     [OfRejoin(request)] -> request.issuedUnix,
     else -> unreachable("no rejoin is out")

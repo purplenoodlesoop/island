@@ -10,6 +10,7 @@ import Lib.Key (Key)
 import Lib.MlDsa
 import Std.Bytes (Bytes)
 import Std.Json (FromJson, JsonError, ToJson)
+import Std.Random (Random)
 
 type LockKey(Ed25519.PublicKey ed25519, MlDsa.PublicKey mlDsa, String name, Role role)
 
@@ -38,7 +39,7 @@ opaque type SigningKey(Ed25519.PrivateKey ed25519, MlDsa.PrivateKey mlDsa, Finge
 }
 
 /// A new lock key for a device.
-(SigningKey, LockKey) random[Go](String name) {
+(SigningKey, LockKey) random[Random](String name) {
   fromSeeds((Key.random(), Key.random()), name, Device)
 }
 

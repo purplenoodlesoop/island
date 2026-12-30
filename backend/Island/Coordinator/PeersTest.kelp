@@ -7,7 +7,7 @@ import Island.TestKeys
 import Lib.WireGuard (PeerChange, PeerSetting)
 import Lib.X25519 (PublicKey)
 
-everyDifferenceIsCarriedOver[Test, Go]() {
+everyDifferenceIsCarriedOver[Test]() {
   (ada, bob, eve) =
     (TestEdge.device(10, "ada"), TestEdge.device(11, "bob"), TestEdge.device(12, "eve"))
   before = TestEdge.joinedBy([ada, bob])
@@ -20,7 +20,7 @@ everyDifferenceIsCarriedOver[Test, Go]() {
   )
 }
 
-aRotatedLinkKeepsEverythingButItsKey[Test, Go]() {
+aRotatedLinkKeepsEverythingButItsKey[Test]() {
   (ada, key) = (TestEdge.device(10, "ada"), TestKeys.sharedKey(99))
   before = TestEdge.joinedBy([ada])
   after = Edge(
@@ -38,7 +38,7 @@ aRotatedLinkKeepsEverythingButItsKey[Test, Go]() {
   )
 }
 
-anInterfaceOutOfStepIsPutRight[Test, Go]() {
+anInterfaceOutOfStepIsPutRight[Test]() {
   (ada, bob) = (TestEdge.device(10, "ada"), TestEdge.device(11, "bob"))
   home = Enrolled(...bob, publicKey = TestKeys.publicKey(1))
   edge = TestEdge.joinedBy([ada])

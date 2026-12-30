@@ -13,7 +13,7 @@ import Island.V1.Island as Wire (CertificateKind)
 import Lib.Command (Commands)
 import Lib.Ip (Endpoint)
 import Lib.Rpc (Address, RpcError)
-import Lib.Rpc.Client (Destination, Options, Security, Target)
+import Lib.Rpc.Client (CallStreams, Calls, Destination, Options, Security, Target)
 import Lib.Ssh (Certificate, Kind, PublicKey)
 import Lib.Unix
 import Std.Bytes (Bytes)
@@ -44,7 +44,7 @@ effect Authority {
 type Working = [Commands, Clock, Log, Go]
 
 /// Keeps the certificates until the program is told to stop.
-keep[Working, Async, Fail<Trouble>](Keeping keeping) {
+keep[Working, Calls, CallStreams, Async, Fail<Trouble>](Keeping keeping) {
   Trouble.withFiles(() -> {
     File.createFolder("${keeping.state}/users")
     // Users read their certificates here, whatever the program's umask is.
@@ -68,7 +68,7 @@ Duration _doubled(Duration wait, Duration most) {
 
 // Hands on each list that says something else than the last, and the first of each stream, since what
 // failed before may succeed now that home is there again.
-a _listen[Go, Async, Log](Endpoint home, Chan<Wire.RevokedResponse> lists, Duration wait) {
+a _listen[CallStreams, Async, Log](Endpoint home, Chan<Wire.RevokedResponse> lists, Duration wait) {
   (ended, last) = runState(None, () -> try(() -> {
     with connection = _targetOf(home).connect()
     with message = connection.receive(Wire.hubWatchRevoked, Wire.WatchRevokedRequest, _open)
@@ -91,7 +91,7 @@ a _listen[Go, Async, Log](Endpoint home, Chan<Wire.RevokedResponse> lists, Durat
 Options _open = Options(...Client.usual, deadline = None, silence = Some(Time.seconds(45)))
 
 // A round for each list, and one when a certificate is due.
-a _keepUp[Working, Async](
+a _keepUp[Working, Calls, Async](
   Keeping keeping,
   Chan<Wire.RevokedResponse> lists,
   Duration wait,
@@ -159,7 +159,7 @@ Next _firstOf(Array<Option<Instant>> due) {
 
 /// Handles `Authority` with calls to home, from a port that only root may take: home certifies a
 /// machine for nobody else.
-a _asking[Go, Async, r](Endpoint home, a fn[Authority, r]() action) {
+a _asking[Calls, Async, r](Endpoint home, a fn[Authority, r]() action) {
   match action() {
     Authority.certify(request) -> try(() -> _targetOf(home).connect((connection) ->
       connection.call(Wire.hubCertify, request, Client.usual)

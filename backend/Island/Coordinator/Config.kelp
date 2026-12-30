@@ -22,6 +22,7 @@ import Std.Bytes
 import Std.File (FileError)
 import Std.Json (JsonError)
 import Std.Map (Map)
+import Std.Random (Random)
 import Std.Set
 import Std.Time (Clock)
 
@@ -80,7 +81,7 @@ type WrittenEnrolment(Ip host, UInt16 port, Option<String> certificate, Option<S
 
 /// Reads the file and the keys. The key that enrolment is sealed to, and its certificate, are made at
 /// the first start.
-Config load[Go, Async, Fail<ConfigError>](String path) {
+Config load[Random, Clock, Go, Fail<ConfigError>](String path) {
   text = mapError(Unreadable, () -> File.read(path))
   Written written = mapError(NotJson, () -> Json.decode(text))
   tls = match (written.enrolment.certificate, written.enrolment.key) {
@@ -109,7 +110,7 @@ String errorMessage(ConfigError error) {
   }
 }
 
-Settings _settings[Go, Fail<ConfigError>](Written written) {
+Settings _settings[Random, Go, Fail<ConfigError>](Written written) {
   fixed = [written.hub, written.edge] ++ written.machines
   policy = Policy(
     pool = written.pool,
@@ -149,7 +150,7 @@ Key _sharedKey[Go, Fail<ConfigError>](String path) {
 }
 
 /// The key in the folder that enrolment is sealed to. It is made when it is missing.
-StoredKey kemKey[Go, Fail<ConfigError>](String folder) {
+StoredKey kemKey[Random, Go, Fail<ConfigError>](String folder) {
   path = "${folder}/kem.key"
   bytes = mapError(Unreadable, () -> {
     if File.info(path) == None {
@@ -165,10 +166,10 @@ StoredKey kemKey[Go, Fail<ConfigError>](String folder) {
 
 // Devices pin the certificate itself, so it says nothing of value and is good for ten years. Its
 // SHA-256 is written beside it, for an operator to compare.
-_ensureCertificate[Go, Async, Fail<ConfigError>](String certificateFile, String keyFile) {
+_ensureCertificate[Clock, Go, Fail<ConfigError>](String certificateFile, String keyFile) {
   pem = mapError(Unreadable, () -> {
     if _isMissing(certificateFile) || _isMissing(keyFile) {
-      now = Time.runClock(() -> Clock.now())
+      now = Clock.now()
       Identity(certificate, privateKey) =
         Certificate.selfSigned("island", now, Time.hours(24 * 3650))
       File.writePrivate(keyFile, Bytes.fromString(privateKey.expose()))

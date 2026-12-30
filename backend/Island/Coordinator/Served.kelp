@@ -2,7 +2,7 @@
 
 import Island.Calls (Call)
 import Island.Coordinator.Descriptors
-import Island.Coordinator.Edge (Audience, Deployment, Edge, Secrets)
+import Island.Coordinator.Edge (Audience, Deployment, Edge)
 import Island.Coordinator.Identity (Identity, Standing)
 import Island.Coordinator.Joining
 import Island.Coordinator.LinkKeys
@@ -17,7 +17,7 @@ import Std.Log (Log)
 import Std.Random (Random)
 
 /// What deciding about a call takes.
-type Deciding = [State<Edge>, Deployment, Secrets, Random, Log]
+type Deciding = [State<Edge>, Deployment, Random, Log]
 
 type EdgeMethod = Method<Identity, Standing, Deciding>
 

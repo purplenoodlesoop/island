@@ -8,6 +8,7 @@ import Lib.Bip39
 import Lib.Unix
 import Std.Bytes
 import Std.File (FileError)
+import Std.Random (Random)
 
 aKeyThatWasMadeSignsAfterItIsRead[Test, Go]() {
   with folder = within()
@@ -49,11 +50,12 @@ aKeyIsNeverOverwritten[Test, Go]() {
   )
 }
 
-LockKey made[Go, Fail<Trouble>](String folder, String name, Bool isRecovery) {
+LockKey made[Random, Go, Fail<Trouble>](String folder, String name, Bool isRecovery) {
   Making(folder, name, isRecovery).make()
 }
 
-within[Test, Go](fn[Test, Go, Fail<FileError>, Fail<Trouble>](String) action) {
+within[Test, Go](fn[Test, Random, Go, Fail<FileError>, Fail<Trouble>](String) action) {
+  with Random.runSeeded(1)
   match try(() -> try(() -> File.temporary(action))) {
     Ok(Ok(())) -> (),
     Ok(Err(error)) -> unreachable(error.errorMessage()),

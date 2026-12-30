@@ -22,6 +22,7 @@ import Std.Bytes (Bytes)
 import Std.File
 import Std.Json
 import Std.Log (Log)
+import Std.Random (Random)
 import Std.Task
 import Std.Time (Clock, Duration)
 
@@ -47,7 +48,7 @@ type Sender(PublicKey publicKey, String name)
 Duration patience = Time.seconds(30)
 
 /// Takes batches until the program is told to stop.
-run[Go, Async, Http, Clock, Log, Fail<Trouble>](String path) {
+run[Random, Go, Async, Http, Clock, Log, Fail<Trouble>](String path) {
   config = load(path)
   keys = loadKeys(config.keys)
   Log.info("the log drain listens on ${config.host}:${config.port}", [])
@@ -109,7 +110,7 @@ Array<Sender> sendersIn(String text) {
 
 /// Reads the drain's keys, and makes them at the first start. The agent reads the public halves and
 /// signs them into the directory, so they are for everybody to read.
-Keys loadKeys[Go, Fail<Trouble>](String folder) {
+Keys loadKeys[Random, Go, Fail<Trouble>](String folder) {
   (x25519File, kemFile) = ("${folder}/x25519.key", "${folder}/kem.key")
   Trouble.withFiles(() -> {
     if File.info(x25519File) == None {

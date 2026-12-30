@@ -13,6 +13,7 @@ import Island.WantedPeer (Aim)
 import Lib.Ip (Endpoint)
 import Lib.Key (Key)
 import Std.Log (Log)
+import Std.Random (Random)
 import Std.Time (Duration, Instant)
 
 /// How long a link that started afresh is left alone before it gets a new key.
@@ -97,11 +98,11 @@ _pair[State<Node>, Jobs](Instant now) {
   })
 }
 
-Result<String, Key> _agreed[Go, Outside](Settings settings, Route route, Instant now) {
+Result<String, Key> _agreed[Random, Outside](Settings settings, Route route, Instant now) {
   Agreeing.with(settings, settings.hub.publicKey, route, now)
 }
 
-_agree[State<Node>, Jobs](Result<String, Key> fn[Go, Outside]() work) {
+_agree[State<Node>, Jobs](Result<String, Key> fn[Random, Outside]() work) {
   Beside.begin(HomeKey, work, (outcome, now) -> {
     Node(settings, home, ...) = State.get()
     after = home.map((link) -> match outcome {

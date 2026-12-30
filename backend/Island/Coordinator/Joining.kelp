@@ -7,7 +7,7 @@
 import Island.Calls (Call)
 import Island.Code (Code, Token)
 import Island.Coordinator.Descriptors
-import Island.Coordinator.Edge (Deployment, Edge, Enrolled, Secrets)
+import Island.Coordinator.Edge (Deployment, Edge, Enrolled)
 import Island.Coordinator.Identity (Identity)
 import Island.Digest (NetworkDigest)
 import Island.EdgeLink
@@ -30,6 +30,7 @@ import Std.Log (Log)
 import Std.Random (Random)
 import Std.Set
 import Std.Time (Duration, Instant)
+import Lib.Sealing
 
 /// How many attempts an address has within the time after its first.
 Int mostAttempts = 10
@@ -37,13 +38,13 @@ Int mostAttempts = 10
 Duration attemptsLast = Time.minutes(10)
 
 /// Opens an invitation for a member, or for the edge's own command line.
-Wire.InviteResponse invite[State<Edge>, Deployment, Secrets, Random, Log, Fail<RpcError>](
+Wire.InviteResponse invite[State<Edge>, Deployment, Random, Log, Fail<RpcError>](
   Call<Identity> call,
   Wire.InviteRequest request
 ) {
   Call(now, ...) = call
   edge = State.get()
-  code = Secrets.code()
+  code = Code.random()
   place = _placeOf(edge, call.caller, request)
   // One for a limited device takes the place of the one still open for it.
   others = match place {
@@ -89,7 +90,7 @@ Wire.NetworkResponse network[State<Edge>, Deployment, Log, Fail<RpcError>](
 }
 
 /// Lets a device in that has an invitation: an address, and the first key of its link.
-Wire.EnrolResponse enrol[State<Edge>, Secrets, Log, Fail<RpcError>](
+Wire.EnrolResponse enrol[State<Edge>, Random, Log, Fail<RpcError>](
   Call<Identity> call,
   Wire.EnrolRequest request
 ) {
@@ -109,13 +110,13 @@ Wire.EnrolResponse enrol[State<Edge>, Secrets, Log, Fail<RpcError>](
     None -> Calls.refuse(ResourceExhausted, "the island has no free address")
   }
 
-  Encapsulated(secret, ciphertext) = Secrets.secretFor(kemPublicKey)
+  Encapsulated(secret, ciphertext) = kemPublicKey.encapsulate()
   base = EdgeLink.baseOf(secret)
   device = Enrolled(name, publicKey, address, key = base, base, joined = call.now, rejoined = None)
   device.put()
   Log.info("enrolled ${name.labelOf()} at ${address}", [])
   membership = Protobuf.encode(_membership(edge, address, ciphertext))
-  Wire.EnrolResponse(sealed = Sealed.seal([shared], EnrolReply, Secrets.nonce(), membership))
+  Wire.EnrolResponse(sealed = Sealed.seal([shared], EnrolReply, Sealing.random(), membership))
 }
 
 /// The names of limited devices that have not joined, with their addresses.

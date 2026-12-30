@@ -9,7 +9,6 @@ import Island.EdgeCall (EdgeAccess)
 import Island.Interface (KeyedDevice)
 import Island.Listing (Start)
 import Island.Member.Asking (Access)
-import Island.Member.Beside (Secrets)
 import Island.Member.Node (EdgePins, Settings)
 import Island.Member.Server (Source)
 import Island.Member.Step (NodeMethod)
@@ -22,11 +21,10 @@ import Lib.Ip (Endpoint, Ip, Prefix)
 import Lib.Key (Key)
 import Lib.MlDsa
 import Lib.Rpc (Address)
-import Lib.Rpc.Client (Destination, Security, Target)
+import Lib.Rpc.Client (CallStreams, Calls, Destination, Security, Target)
 import Lib.Rpc.Server as RpcServer (Listen)
 import Lib.WireGuard (WireGuard)
 import Lib.X25519 (PublicKey)
-import Std.Array
 import Std.Bytes (Bytes)
 import Std.File
 import Std.Log (Log)
@@ -34,7 +32,6 @@ import Std.Map
 import Std.Random (Random)
 import Std.Set
 import Std.Time (Clock, Duration)
-import Std.UInt8
 
 /// What `island follow` is told.
 type Following(
@@ -75,7 +72,7 @@ type Serving(
 )
 
 /// What both work with.
-type Working = [Go, Async, WireGuard, Secrets, Clock, Log, Fail<Trouble>]
+type Working = [Go, Async, WireGuard, Calls, CallStreams, Random, Clock, Log, Fail<Trouble>]
 
 type Sources = Array<Source<[Fail<Trouble>]>>
 
@@ -158,7 +155,7 @@ Option<Bytes> _run[Working](
 // ---------------------------------------------------------------------------
 // Pins
 
-(Settings, EdgePins, Access) _described[Go, Fail<Trouble>](
+(Settings, EdgePins, Access) _described[Random, Fail<Trouble>](
   KeyedDevice own,
   Network network,
   Key base
@@ -181,7 +178,11 @@ Option<Bytes> _run[Working](
 }
 
 // Nobody says how large the island is, so it is a /24 as islands are, nor where the edge is in public.
-(Settings, EdgePins, Access) _pinned[Go, Fail<Trouble>](KeyedDevice own, GivenPins pins, Key base) {
+(Settings, EdgePins, Access) _pinned[Random, Go, Fail<Trouble>](
+  KeyedDevice own,
+  GivenPins pins,
+  Key base
+) {
   GivenPins(host, port, hubKey, edgeKey, hubSigning, trust) = pins
   written = Trouble.withFiles(() -> File.read(trust))
   Chain.Pinned(trust = start, hubAddress, hubPort) = Trouble.saying(
@@ -203,13 +204,17 @@ Option<Bytes> _run[Working](
   )
 }
 
-Settings _settings[Go](KeyedDevice own, Hub hub, PublicKey edgeKey, Prefix subnet, Trust trust) {
-  drawn =
-    Random.run(() -> Array.range(0, 16).map((_) -> UInt8.fromInt(Random.between(0, 256)).getOr(0)))
+Settings _settings[Random](
+  KeyedDevice own,
+  Hub hub,
+  PublicKey edgeKey,
+  Prefix subnet,
+  Trust trust
+) {
   Settings(
     privateKey = own.privateKey,
     publicKey = own.privateKey.publicOf(),
-    start = Start(Bytes.fromArray(drawn)),
+    start = Start(Random.bytes(16)),
     listenPort = own.device.listenPort,
     hub,
     subnet,

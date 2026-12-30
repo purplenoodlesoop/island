@@ -10,6 +10,7 @@ import Lib.Command (Commands)
 import Lib.Flags (Detail, FromFlag)
 import Lib.Ip (Ip)
 import Std.Json
+import Std.Random (Random)
 
 type Installing(
   ServerOptions.ServerOptions server,
@@ -58,12 +59,12 @@ Unit unit = Unit(
   config = "/etc/island/agent.json"
 )
 
-run[Operator, Commands, Go, Fail<Trouble>](Installing installing) {
+run[Operator, Commands, Random, Go, Fail<Trouble>](Installing installing) {
   unit.install(Json.encode(installing.configuration()), installing.server.runtime)
 }
 
 /// The configuration that the options say, with what is missing asked of the operator.
-Written configuration[Operator, Go, Fail<Trouble>](Installing installing) {
+Written configuration[Operator, Random, Go, Fail<Trouble>](Installing installing) {
   server = installing.server
   Written(
     ...server.settle(),

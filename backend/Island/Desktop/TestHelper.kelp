@@ -16,13 +16,14 @@ import Island.Desktop.News (News)
 import Island.Desktop.Reply (Reply)
 import Island.Desktop.Request (Request)
 import Island.Desktop.Step (Event)
-import Island.Desktop.Unguessable
+import Island.Desktop.Keys
 import Island.TestKeys
 import Lib.InterfaceName (InterfaceIndex)
 import Std.Bytes (Bytes)
 import Std.Json
 import Std.Log (Log)
 import Std.Map (Map)
+import Std.Random (Random)
 import Std.String
 import Std.Time (Instant)
 
@@ -96,7 +97,8 @@ type Scene(
 type Told = (Ticket, Delivery)
 
 /// Runs the action on a machine where the helper has just started.
-a on[r](a fn[State<Scene>, r]() action) {
+a on[Test, r](a fn[State<Scene>, Random, Test, r]() action) {
+  with Random.runSeeded(1)
   scene = Scene(
     helper = settings.starting(start),
     files = Empty.empty(),
@@ -110,9 +112,9 @@ a on[r](a fn[State<Scene>, r]() action) {
 
 /// What the connections are told when this happens, so many seconds after the start, until nothing
 /// more follows from it.
-Array<Told> happens[State<Scene>, Go](Int second, Event event) {
+Array<Told> happens[State<Scene>, Random, Go](Int second, Event event) {
   scene = State.get()
-  ((told, helper), files) = runState(scene.files, () -> Unguessable.run(() ->
+  ((told, helper), files) = runState(scene.files, () -> Keys.signing(() ->
     match Step.step(scene.helper, later(second), scene.interface, event) {
       Files.read(name) -> Ok(State.get().get(name).map(secret)),
       Files.write(name, bytes) -> {
@@ -159,7 +161,7 @@ Result<String, ()> _perform[State<Scene>](Work work) {
 }
 
 /// Asks as this user, and gives the answer. The connection has the number 1.
-Reply asks[State<Scene>, Go](Int second, User user, Request request) {
+Reply asks[State<Scene>, Go, Random](Int second, User user, Request request) {
   told = happens(second, Asked(ticket = Ticket(1), user, request))
   match answers(told, 1) {
     [answer] -> answer,
@@ -168,13 +170,13 @@ Reply asks[State<Scene>, Go](Int second, User user, Request request) {
 }
 
 /// Applies the configuration with these neighbours as alice.
-Reply applies[State<Scene>, Go](Int second, Array<Int> neighbours) {
+Reply applies[State<Scene>, Go, Random](Int second, Array<Int> neighbours) {
   config = configTo("192.0.2.1", neighbours)
   asks(second, alice, Apply(config, edge = Some("10.20.0.3")))
 }
 
 /// Opens a stream of news, on the connection with this number.
-Array<News> watches[State<Scene>, Go](Int second, User user, Int number) {
+Array<News> watches[State<Scene>, Go, Random](Int second, User user, Int number) {
   news(happens(second, Asked(ticket = Ticket(number), user, request = Watch)), number)
 }
 

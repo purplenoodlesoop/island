@@ -11,7 +11,7 @@ import Island.Desktop.Helper (
   Delivery,
   Files,
   Helper,
-  Secrets,
+  Signatures,
   Settings,
   Ticket,
   User,
@@ -29,6 +29,7 @@ import Std.Bytes (Bytes)
 import Std.Chan (Chan)
 import Std.Log (Log)
 import Std.Map (Map)
+import Std.Random (Random)
 import Std.Task
 import Std.Time (Clock, Duration, Instant)
 
@@ -65,7 +66,7 @@ Duration betweenLooks = Time.seconds(5)
 
 /// Serves the app until the program is told to stop. The tunnel stays then, as it is in the kernel.
 /// The sources send what they notice, and never end.
-run[Go, Async, System, Outside, Files, Secrets, Clock, Log, Fail<SocketError>](
+run[Go, Async, System, Outside, Files, Random, Signatures, Clock, Log, Fail<SocketError>](
   Config config,
   Settings settings,
   Array<fn[Go, Async, Log](fn[Async](Event))> sources
@@ -89,7 +90,7 @@ _keepLooking[Async, Clock](Chan<_Letter> letters) {
 // ---------------------------------------------------------------------------
 // The owner
 
-a _own[Async, System, Files, Secrets, Clock, Log](Chan<_Letter> letters, _Open open) {
+a _own[Async, System, Files, Random, Signatures, Clock, Log](Chan<_Letter> letters, _Open open) {
   match letters.receive() {
     Some(Opened(ticket, mailbox)) ->
       _own(letters, _Open(...open, mailboxes = open.mailboxes.insert(ticket, mailbox))),
@@ -106,7 +107,7 @@ a _own[Async, System, Files, Secrets, Clock, Log](Chan<_Letter> letters, _Open o
 }
 
 // Whatever happens, the interface is read first, so that nothing is decided on an old picture.
-_Open _follow[Async, System, Files, Secrets, Clock, Log](_Open open, Event event) {
+_Open _follow[Async, System, Files, Random, Signatures, Clock, Log](_Open open, Event event) {
   interface = match System.interface() {
     Ok(found) -> found,
     Err(why) -> {

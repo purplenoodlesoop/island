@@ -8,7 +8,7 @@ import Lib.InterfaceName
 import Std.Time
 
 // As the NixOS module and its installed unit start it.
-theHelperStartsAsItsUnitsSay[Test, Go]() {
+theHelperStartsAsItsUnitsSay[Test]() {
   Test.assertEqual(Ok(Run(Config.usual)), read(["run", "--group", "island"]))
   Test.assertEqual(
     Ok(Run(Config(
@@ -20,16 +20,16 @@ theHelperStartsAsItsUnitsSay[Test, Go]() {
   )
 }
 
-anOptionOfOldIsStillTaken[Test, Go]() {
+anOptionOfOldIsStillTaken[Test]() {
   Test.assertEqual(Ok(Run(Config.usual)), read(["run", "--pkcheck", "/usr/bin/pkcheck"]))
 }
 
-installStaysUnlessItIsForThisBoot[Test, Go]() {
+installStaysUnlessItIsForThisBoot[Test]() {
   binary = "/usr/local/bin/island"
   Test.assertEqual(Ok(Install(binary, isTemporary = False)), read(["install"]))
   Test.assertEqual(Ok(Install(binary, isTemporary = True)), read(["install", "--runtime"]))
 }
 
-Result<Stopped, Request> read[Go](Array<String> arguments) {
+Result<Stopped, Request> read(Array<String> arguments) {
   try(() -> CommandLine.tunneld((request) -> request).parse(arguments))
 }

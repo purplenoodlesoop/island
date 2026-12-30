@@ -21,6 +21,7 @@ import Lib.Ip
 import Lib.X25519
 import Std.File (FileError)
 import Std.Json
+import Std.Random (Random)
 
 theCoordinatorReadsWhatWasInstalled[Test, Go]() {
   with folder = within()
@@ -174,7 +175,8 @@ a decoded[Json.FromJson<a>](String text) {
   }
 }
 
-within[Test, Go](fn[Test, Go, Fail<FileError>, Fail<Trouble>](String) action) {
+within[Test, Go](fn[Test, Random, Go, Fail<FileError>, Fail<Trouble>](String) action) {
+  with Random.runSeeded(1)
   match try(() -> try(() -> File.temporary(action))) {
     Ok(Ok(())) -> (),
     Ok(Err(error)) -> unreachable(error.errorMessage()),

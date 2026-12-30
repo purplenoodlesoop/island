@@ -2,8 +2,7 @@
 
 import Island.Approval (SignedRoster, Trust)
 import Island.Calls (Delivery, Origin, Ticket, Told)
-import Island.Code
-import Island.Coordinator.Edge (Deployment, Edge, Enrolled, Ports, Secrets, Settings)
+import Island.Coordinator.Edge (Deployment, Edge, Enrolled, Ports, Settings)
 import Island.Coordinator.Served (EdgeMethod)
 import Island.Coordinator.Step (News)
 import Island.EdgeLink
@@ -19,17 +18,16 @@ import Lib.Key (Key)
 import Lib.MlKem
 import Lib.Protobuf (Message, ProtobufError)
 import Lib.Rpc (RpcError, Status, Unary)
-import Lib.Sealing
 import Lib.WireGuard (Peer)
 import Std.Bytes (Bytes)
 import Std.Log (Log)
 import Std.Map (Map)
-import Std.Random
+import Std.Random (Random)
 import Std.Set
 import Std.Time (Instant)
 
 /// Home is device 1 and the edge device 3. The key that enrolment is sealed to is new each time.
-Settings settings[Go]() {
+Settings settings[Random]() {
   Settings(
     hubKey = TestKeys.publicKey(1),
     hubAddress = TestKeys.ip(1),
@@ -83,8 +81,9 @@ Enrolled device(Int number, String name) {
 }
 
 /// An edge where these devices have joined, and no roster says yet who is a member.
-Edge joinedBy[Go](Array<Enrolled> devices) {
-  Edge(...settings().empty(), enrolled = Map.fromArray(devices.map((one) -> (one.publicKey, one))))
+Edge joinedBy[Test](Array<Enrolled> devices) {
+  settings = Random.runSeeded(1, settings)
+  Edge(...settings.empty(), enrolled = Map.fromArray(devices.map((one) -> (one.publicKey, one))))
 }
 
 /// The first roster of the island, with these devices as its members.
@@ -118,27 +117,25 @@ SignedRoster signed[Go](Roster roster, Array<Signer> signers) {
 }
 
 /// Runs the action on an edge.
-a on[r](Edge edge, a fn[State<Edge>, r]() action) {
+a on[Test, r](Edge edge, a fn[State<Edge>, Random, Test, r]() action) {
+  with Random.runSeeded(1)
   (result, _) = runState(edge, action)
   result
 }
 
 /// What the callers are told when this happens, so many seconds after the start.
-Array<Told> happens[State<Edge>, Go](Int second, Event<News, EdgeMethod> event) {
+Array<Told> happens[State<Edge>, Random](Int second, Event<News, EdgeMethod> event) {
   edge = State.get()
-  (told, after) = Random.runSeeded(1, () -> match Step.step(edge, later(second), event) {
+  (told, after) = match Step.step(edge, later(second), event) {
     Deployment.configured() -> None,
-    Secrets.code() -> Code.random(),
-    Secrets.nonce() -> Sealing.random(),
-    Secrets.secretFor(key) -> key.encapsulate(),
     Log.write(_, _, _) -> ()
-  })
+  }
   State.update((_) -> after)
   told
 }
 
 /// Calls a method as a device, with the proof of its link.
-Array<Told> asks[Message<q>, State<Edge>, Go](
+Array<Told> asks[Message<q>, State<Edge>, Random](
   Int second,
   Enrolled device,
   Int ticket,
@@ -149,7 +146,7 @@ Array<Told> asks[Message<q>, State<Edge>, Go](
   calls(second, origin, ticket, method.path, request)
 }
 
-Array<Told> homeAsks[Message<q>, State<Edge>, Go](
+Array<Told> homeAsks[Message<q>, State<Edge>, Random](
   Int second,
   Int ticket,
   Unary<q, a> method,
@@ -160,14 +157,14 @@ Array<Told> homeAsks[Message<q>, State<Edge>, Go](
 }
 
 /// Opens the stream of the members that a device watches.
-Array<Told> watches[State<Edge>, Go](Int second, Enrolled device, Int ticket) {
+Array<Told> watches[State<Edge>, Random](Int second, Enrolled device, Int ticket) {
   path = Wire.islandWatchMembers.path
   origin = _from(second, device.address, device.base, path)
   calls(second, origin, ticket, path, Wire.WatchMembersRequest)
 }
 
 /// Calls the method with this path from anywhere.
-Array<Told> calls[Message<q>, State<Edge>, Go](
+Array<Told> calls[Message<q>, State<Edge>, Random](
   Int second,
   Origin origin,
   Int ticket,

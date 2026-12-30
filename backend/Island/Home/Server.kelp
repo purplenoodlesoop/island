@@ -3,7 +3,7 @@
 
 import Island.Calls (Told)
 import Island.Directory (LogDrain)
-import Island.Home.Beside (Outside, Secrets, Turn, Work)
+import Island.Home.Beside (Outside, Signatures, Turn, Work)
 import Island.Home.Config (Config, Drain)
 import Island.Home.Home (Home)
 import Island.Home.Pairing
@@ -19,11 +19,12 @@ import Lib.WireGuard (WireGuard)
 import Std.Chan (Chan)
 import Std.File
 import Std.Log (Log)
+import Std.Random (Random)
 import Std.Task
 import Std.Time (Clock)
 
 /// What following an event takes.
-type Following = [Go, Async, WireGuard, Secrets, Clock, Log, Fail<Trouble>]
+type Following = [Go, Async, WireGuard, Random, Signatures, Clock, Log, Fail<Trouble>]
 
 /// Serves the island until the program is told to stop. `network` gives a turn for each change in the
 /// machine's own network.
@@ -46,7 +47,7 @@ run[Following, Outside](
 }
 
 // Each piece of work is a task of its own, so that a slow edge holds up nothing else.
-_work[Go, Async, Outside](Chan<Work> begun, fn[Async](Turn) give) {
+_work[Random, Async, Outside](Chan<Work> begun, fn[Async](Turn) give) {
   Task.scope(() -> begun.forEach((one) -> {
     Work(run, ...) = one
     Task.start(() -> run(give))

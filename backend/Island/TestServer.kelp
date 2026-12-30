@@ -2,16 +2,16 @@
 
 import Island.V1.Island as Wire
 import Lib.Rpc (RpcError, Status)
-import Lib.Rpc.Client (Options, Target)
+import Lib.Rpc.Client (Calls, Options, Target)
 import Std.Task
 import Std.Time
 
 /// Waits until a server answers at the target, whatever it answers.
-waitFor[Go, Async](Target target) {
+waitFor[Calls, Async](Target target) {
   _waitFor(target, 500)
 }
 
-_waitFor[Go, Async](Target target, Int tries) {
+_waitFor[Calls, Async](Target target, Int tries) {
   options = Options(...Client.usual, deadline = Some(Time.seconds(5)))
   answered = try(() ->
     target.connect((connection) -> connection.call(Wire.hubCurrent, Wire.CurrentRequest, options))

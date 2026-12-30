@@ -5,17 +5,16 @@ import Island.Commands.EdgeCommands
 import Island.Commands.Operator
 import Island.Coordinator.Config (Config)
 import Island.Coordinator.Descriptors
-import Island.Code
-import Island.Coordinator.Edge (Deployment, Secrets, Settings)
+import Island.Coordinator.Edge (Deployment, Settings)
 import Island.Coordinator.Server
 import Island.Coordinator.Store
+import Lib.Rpc.Client
 import Linux.OwnInterface
 import Island.Journal
 import Island.Trouble (Trouble)
 import Lib.Command
 import Lib.Flags (Argument)
 import Lib.Network
-import Lib.Sealing
 import Lib.Sqlite (Sqlite)
 import Lib.WireGuard (WireGuard)
 import Std.File
@@ -27,6 +26,9 @@ main[Go, Async]() {
   request = EdgeCommands.commandLine.run()
   with Trouble.runProgram()
   with Operator.run()
+  with Time.runClock()
+  with Random.run()
+  with Client.run()
   match request {
     EdgeCommands.Run(Argument(configuration)) -> _run(configuration),
     EdgeCommands.Install(installing) -> Command.run(() -> installing.run()),
@@ -39,7 +41,7 @@ main[Go, Async]() {
   }
 }
 
-_run[Go, Async, Fail<Trouble>](String path) {
+_run[Random, Clock, Go, Async, Fail<Trouble>](String path) {
   config = Trouble.saying(Config.errorMessage, () -> Config.load(path))
   _checkDescriptor(config)
   // The devices are all behind home, so home's peer carries the whole subnet.
@@ -78,18 +80,10 @@ _checkDescriptor[Go, Fail<Trouble>](Config config) {
 }
 
 // The real world behind the server's effects.
-a _handled[Go, Async, r](
-  Option<String> network,
-  a fn[Deployment, Secrets, WireGuard, Clock, Random, Log, r]() action
-) {
+a _handled[Go, Async, r](Option<String> network, a fn[Deployment, WireGuard, Log, r]() action) {
   with Journal.run()
-  with Time.runClock()
-  with Random.run()
   with WireGuard.run()
   match action() {
-    Deployment.configured() -> network.flatMap(Descriptors.configuredIn),
-    Secrets.code() -> Code.random(),
-    Secrets.nonce() -> Sealing.random(),
-    Secrets.secretFor(key) -> key.encapsulate()
+    Deployment.configured() -> network.flatMap(Descriptors.configuredIn)
   }
 }

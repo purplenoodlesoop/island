@@ -1,8 +1,7 @@
 /// The coordinator over real sockets and a real database, with a WireGuard that only remembers.
 
-import Island.Code
 import Island.Coordinator.Config (Config)
-import Island.Coordinator.Edge (Deployment, Secrets)
+import Island.Coordinator.Edge (Deployment)
 import Island.Coordinator.Server (ServerError)
 import Island.Coordinator.Store (StoreError)
 import Island.Coordinator.TestEdge
@@ -10,9 +9,8 @@ import Island.TestKeys
 import Island.V1.Island as Wire
 import Lib.Ip (Endpoint)
 import Lib.Rpc (Address, RpcError, Status)
-import Lib.Rpc.Client (Connection, Destination, Options, Security, Target)
+import Lib.Rpc.Client (Calls, Connection, Destination, Options, Security, Target)
 import Lib.Rpc.Server as RpcServer (Listen)
-import Lib.Sealing
 import Lib.Sqlite (Sqlite, SqliteError)
 import Lib.Unix (Callers)
 import Lib.WireGuard (Device, WireGuard)
@@ -48,7 +46,9 @@ aRefusalReachesTheCaller[Test, Go, Async]() {
 }
 
 // The answer to a call over the socket of a coordinator that has just started.
-Result<RpcError, a> asked[Go, Async](a fn[Go, Async, Fail<RpcError>](Connection) question) {
+Result<RpcError, a> asked[Go, Async](a fn[Calls, Go, Async, Fail<RpcError>](Connection) question) {
+  with Random.run()
+  with Client.run()
   answered = try(() -> File.temporary((folder) -> {
     socket = "${folder}/admin.sock"
     target = Target(to = At(Socket(socket)), security = Plaintext)
@@ -76,7 +76,7 @@ waitFor[Go, Async](String path) {
   }
 }
 
-serve[Go, Async](String folder, String socket) {
+serve[Random, Go, Async](String folder, String socket) {
   local = Plain(Endpoint(ip = TestKeys.found(Ip.parse("127.0.0.1")), port = 0))
   config = Config(
     settings = TestEdge.settings(),
@@ -103,16 +103,12 @@ serve[Go, Async](String folder, String socket) {
   }
 }
 
-a pretending[Go, Async, r](a fn[WireGuard, Deployment, Secrets, Clock, Random, Log, r]() action) {
+a pretending[Go, Async, r](a fn[WireGuard, Deployment, Clock, Log, r]() action) {
   with Time.runClock()
-  with Random.run()
   match action() {
     WireGuard.read(_) -> Ok(Device(privateKey = None, listenPort = 0, peers = [])),
     WireGuard.change(_, _) -> Ok(()),
     Deployment.configured() -> None,
-    Secrets.code() -> Code.random(),
-    Secrets.nonce() -> Sealing.random(),
-    Secrets.secretFor(key) -> key.encapsulate(),
     Log.write(_, _, _) -> ()
   }
 }

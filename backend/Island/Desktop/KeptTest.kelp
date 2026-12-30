@@ -2,13 +2,12 @@
 /// names, and the same bytes in them.
 
 import Island.Desktop.Folder
-import Island.Desktop.Helper (Files, Secrets)
+import Island.Desktop.Helper (Files, Signatures)
 import Island.Desktop.Keys
 import Island.Desktop.Kept
 import Island.Desktop.Message (Binary)
 import Island.Desktop.Reply (Halves, Reply)
 import Island.Desktop.TestHelper
-import Island.Desktop.Unguessable
 import Island.TestKeys
 import Lib.Ed25519
 import Lib.Key (Key)
@@ -16,6 +15,7 @@ import Lib.MlDsa
 import Std.Array
 import Std.Bytes (Bytes)
 import Std.File (FileError)
+import Std.Random (Random)
 
 whatAnEarlierHelperLeftIsRead[Test, Go]() {
   (isOn, kept, lock) = inFolder((folder) -> {
@@ -38,7 +38,7 @@ anEarlierHelperReadsWhatThisOneLeaves[Test, Go]() {
     off = File.read("${folder}/wanted-1000")
     _ = Kept.turn(user, True)
     _ = Kept.write(user, "pair/1", secret("a secret"))
-    _ = Unguessable.run(() -> Keys.makeLockKey(user))
+    _ = Random.run(() -> Keys.makeLockKey(user))
     kept = (off, File.read("${folder}/wanted-1000"), File.read("${folder}/${pairFile}"))
     (kept, File.readBytes("${folder}/lock-1000").length())
   })

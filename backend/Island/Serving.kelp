@@ -5,7 +5,7 @@ import Island.Calls (Delivery, Origin, Ticket, Told)
 import Island.EdgeLink
 import Island.Methods (Kind, Method)
 import Lib.Http
-import Lib.Rpc (RpcError, Status)
+import Lib.Rpc (Calling, RpcError, Status)
 import Lib.Rpc.Server (Listen, Route)
 import Std.Bytes (Bytes)
 import Std.Chan (Chan)
@@ -16,7 +16,7 @@ import Std.Time
 /// What happens to a server: calls of the methods `m`, and events `e` of its own.
 type Event<e, m> =
   | Called(Ticket ticket, Origin origin, m method, Bytes request)
-  /// The caller of a stream has the last message sent to it.
+  /// The last message of a stream is on its way to its caller, and there is room for the next.
   | Taken(Ticket)
   /// The caller is gone, or its stream is.
   | Left(Ticket)
@@ -114,12 +114,12 @@ Route<[State<Int>]> _route(Chan<_Letter<e, Method<i, t, q>>> letters, Method<i, 
   }
 }
 
-// Sends the caller every message, and tells the owner that it has it.
-_passOn[Go, Async, Fail<RpcError>](
+// Sends the caller every message, and tells the owner when there is room for the next.
+_passOn[Calling](
   Chan<_Letter<e, m>> letters,
   Ticket ticket,
   _Mailbox mailbox,
-  fn[Go, Async, Fail<RpcError>](Bytes) send
+  fn[Calling](Bytes) send
 ) {
   match mailbox.receive() {
     Some(More(bytes)) -> {

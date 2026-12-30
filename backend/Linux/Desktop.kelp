@@ -10,7 +10,7 @@ import Island.Desktop.Install
 import Island.Desktop.Policy
 import Island.Desktop.Server
 import Island.Desktop.Step (Event)
-import Island.Desktop.Unguessable
+import Island.Desktop.Keys
 import Island.Journal
 import Island.Trouble (Trouble)
 import Lib.Command
@@ -21,9 +21,10 @@ import Linux.DesktopSystem
 import Linux.Sources
 import Std.Log (Log)
 import Std.Process
+import Std.Random (Random)
 import Std.Time (Clock)
 
-answer[Go, Async, Fail<Trouble>](Request request) {
+answer[Random, Go, Async, Fail<Trouble>](Request request) {
   match request {
     Run(config) -> _run(config),
     CommandLine.Install(binary, isTemporary) ->
@@ -35,17 +36,15 @@ answer[Go, Async, Fail<Trouble>](Request request) {
 }
 
 // Serves the app until the program is told to stop.
-_run[Go, Async, Fail<Trouble>](Config config) {
+_run[Random, Go, Async, Fail<Trouble>](Config config) {
   settings = Settings(forgetAfter = config.forgetAfter, zone = Time.localZone())
   sources = [
     (send) -> _watchNetwork(config.interface, send),
     (send) -> Sources.whenAwake(() -> send(Awoke))
   ]
-  served = Journal.run(() -> Time.runClock(() -> Unguessable.run(() ->
-    Folder.run(config.state, () ->
-      DesktopSystem.run(config.interface, () -> try(() -> Server.run(config, settings, sources)))
-    )
-  )))
+  served = Journal.run(() -> Time.runClock(() -> Keys.signing(() -> Folder.run(config.state, () ->
+    DesktopSystem.run(config.interface, () -> try(() -> Server.run(config, settings, sources)))
+  ))))
   Trouble.orTrouble(served, LocalSocket.errorMessage)
 }
 

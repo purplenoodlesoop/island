@@ -3,7 +3,7 @@
 
 import Island.Calls (Told)
 import Island.Interface
-import Island.Member.Beside (Jobs, Outside, Secrets, Turn, Work)
+import Island.Member.Beside (Jobs, Outside, Turn, Work)
 import Island.Member.Node (EdgePins, Node, Settings)
 import Island.Member.Peers
 import Island.Member.Rosters
@@ -19,6 +19,7 @@ import Std.Bytes (Bytes)
 import Std.Chan (Chan)
 import Std.Log (Log)
 import Std.Map (Map)
+import Std.Random (Random)
 import Std.Task
 import Std.Time (Clock)
 
@@ -50,7 +51,7 @@ type _Running(
 /// Takes part in the island until the program is told to stop, or until the roster names another
 /// network descriptor, which it then returns. The neighbours' peers are gone afterwards, so that
 /// everything goes through home.
-Option<Bytes> run[Go, Async, WireGuard, Outside, Secrets, Clock, Log, Fail<RpcError>, r](
+Option<Bytes> run[Go, Async, WireGuard, Outside, Random, Clock, Log, Fail<RpcError>, r](
   Start start,
   Array<(Listen, Array<NodeMethod>)> servers,
   Array<Source<r>> outside
@@ -79,7 +80,7 @@ Option<Bytes> run[Go, Async, WireGuard, Outside, Secrets, Clock, Log, Fail<RpcEr
 }
 
 // Each piece of work is a task of its own, and ends when it is told to.
-_work[Go, Async, Outside](Chan<_Order> orders, fn[Async](Turn) give) {
+_work[Random, Async, Outside](Chan<_Order> orders, fn[Async](Turn) give) {
   Map<Int, Chan<()>> none = Empty.empty()
   _ = runState(none, () -> Task.scope(() -> orders.forEach((order) -> match order {
     _Begin(number, work = Work(work)) -> {
@@ -97,7 +98,7 @@ _work[Go, Async, Outside](Chan<_Order> orders, fn[Async](Turn) give) {
 // WireGuard changes before anybody is called or answered. When it fails, whoever waits is not told
 // that all is well. The next look puts a neighbour right, and a new key the links to home and the
 // edge.
-(Array<Told>, Node) _follow[Go, Async, WireGuard, Secrets, Clock, Log](
+(Array<Told>, Node) _follow[Go, Async, WireGuard, Random, Clock, Log](
   _Running running,
   Node before,
   Event<Turn, NodeMethod> event
@@ -129,10 +130,7 @@ Array<PeerChange> _changes[WireGuard, Log](InterfaceName interface, Node before,
   }
 }
 
-(Array<Told>, Node) _look[Go, Async, WireGuard, Secrets, Clock, Log](
-  _Running running,
-  Node before
-) {
+(Array<Told>, Node) _look[Go, Async, WireGuard, Random, Clock, Log](_Running running, Node before) {
   match Interface.read(running.interface) {
     Some(device) -> {
       (told, after) = running._follow(before, Happened(Step.looked(device.peers)))

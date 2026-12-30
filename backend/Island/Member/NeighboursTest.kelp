@@ -26,6 +26,7 @@ import Lib.Protobuf
 import Lib.Rpc (RpcError, Status)
 import Lib.WireGuard (Peer, PeerChange)
 import Std.Bytes
+import Std.Random (Random)
 import Std.Set
 
 // ---------------------------------------------------------------------------
@@ -108,7 +109,7 @@ aNeighbourWhomTheRosterRemovesIsGone[Test, Go, Async]() {
   Test.assert(TestStory.peer(beta) == None)
 }
 
-peersOfAnEarlierRunAreRemovedAndTheHostsKept[Test, Go, Async]() {
+peersOfAnEarlierRunAreRemovedAndTheHostsKept[Test, Async]() {
   strangers = (Settings settings) -> TestStory.of(settings, None, () -> {
     old = TestIsland.peer(beta, beta, "203.0.113.9:4000", "10.20.0.11/32")
     State.update((story) -> Story(...story, peers = story.peers ++ [old]))
@@ -195,7 +196,7 @@ aDoorThatIsNoPortIsNone[Test, Go, Async]() {
 }
 
 // Beta is on another network and does not answer where home sees it. The edge has a door to it.
-a apart[Go, Async, r](a fn[State<Story>, r]() action) {
+a apart[Test, Go, Async, r](a fn[State<Story>, Random, Test, r]() action) {
   with TestStory.settled([(beta, TestIsland.at("198.51.100.9:4000", ["192.168.9.8:51820"]))])
   TestStory.answers(1, NeighbourKey(TestIsland.keyOf(beta)), beta)
   opens(2, 7500)
@@ -203,7 +204,7 @@ a apart[Go, Async, r](a fn[State<Story>, r]() action) {
   action()
 }
 
-opens[State<Story>, Go, Async](Int second, UInt32 port) {
+opens[State<Story>, Random, Go, Async](Int second, UInt32 port) {
   doors = [Wire.Door(publicKey = TestIsland.keyOf(beta).format(), port)]
   TestStory.comesBack(
     second,
@@ -349,7 +350,7 @@ aMachineRefusesStrangersAndLimitedMembers[Test, Go, Async]() {
 }
 
 // The machine of an island whose only member is `beta`.
-onMachine[Go, Async, r](Settings settings, fn[State<Story>, r]() action) {
+onMachine[Test, Go, Async, r](Settings settings, fn[State<Story>, Random, Test, r]() action) {
   with TestStory.of(settings, None)
   TestStory.comesOnto(0, ["192.168.7.20"])
   TestStory.homeLists(1, [])
@@ -357,7 +358,7 @@ onMachine[Go, Async, r](Settings settings, fn[State<Story>, r]() action) {
   action()
 }
 
-Array<Told> asks[State<Story>, Go](Int device, Int second) {
+Array<Told> asks[State<Story>, Random](Int device, Int second) {
   (offer, _) = offerTo(device, 2, second)
   request = Wire.MachinePairRequest(offer = Some(PairMessage.toRequest(offer)))
   TestStory.happens(
@@ -505,7 +506,7 @@ Listing nearby = TestIsland.at("203.0.113.9:4000", ["172.17.0.1:51820", "192.168
 RpcError unavailable = RpcError(status = Unavailable, message = "nobody is there")
 
 // Member 10 with a direct link to `beta`.
-linked[Go, Async, r](fn[State<Story>, r]() action) {
+linked[Test, Go, Async, r](fn[State<Story>, Random, Test, r]() action) {
   with TestStory.settled([(beta, nearby)])
   TestStory.answers(1, NeighbourKey(TestIsland.keyOf(beta)), beta)
   TestStory.looks(2)
@@ -520,11 +521,11 @@ Reply members(Option<Wire.SignedRoster> roster, Array<Wire.PairOffer> offers) {
   )
 }
 
-(Offer, Wire.PairOffer) offerOf[Go](Int device, Int second) {
+(Offer, Wire.PairOffer) offerOf[Random](Int device, Int second) {
   offerTo(device, 10, second)
 }
 
-(Offer, Wire.PairOffer) offerTo[Go](Int device, Int to, Int second) {
+(Offer, Wire.PairOffer) offerTo[Random](Int device, Int to, Int second) {
   (_, kem) = MlKem.oneTime()
   proofKey = TestKeys.found(Pair.proofKey(TestKeys.privateKey(device), TestIsland.keyOf(to)))
   offer =

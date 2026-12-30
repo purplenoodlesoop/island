@@ -20,6 +20,7 @@ import Island.Trouble (Trouble)
 import Island.V1.Island as Wire
 import Lib.Rpc (RpcError, Status)
 import Std.File (FileError)
+import Std.Random (Random)
 
 aDeviceIsAdmittedAndRenamed[Test, Go]() {
   with island = onIsland()
@@ -163,8 +164,11 @@ type Outcome = Result<Trouble, Array<String>>
 
 // What home has taken so far is the state.
 onIsland[Test, Go](
-  fn[Test, Go, State<Array<Wire.SignedRoster>>, Fail<FileError>, Fail<Trouble>](Island) action
+  fn[Test, Random, Go, State<Array<Wire.SignedRoster>>, Fail<FileError>, Fail<Trouble>](
+    Island
+  ) action
 ) {
+  with Random.runSeeded(1)
   outcome = try(() -> try(() -> File.temporary((folder) -> {
     phone = LockFolderTest.made("${folder}/phone", "phone", False)
     laptop = LockFolderTest.made("${folder}/laptop", "laptop", False)

@@ -4,7 +4,7 @@
 
 import Island.Approval (Refusal)
 import Island.Chain (NotTaken)
-import Island.Home.Beside (Deciding, Outside, Secrets)
+import Island.Home.Beside (Deciding, Outside, Signatures)
 import Island.Home.Home (Duty, Home, PairKeys)
 import Island.LockKey (Fingerprint)
 import Island.Name
@@ -16,13 +16,15 @@ import Lib.Rpc (RpcError, Status)
 import Lib.X25519
 import Std.Log (Log)
 import Std.Map
+import Std.Random (Random)
 import Std.Set
+import Lib.Key
 
 /// How many rosters one call for the history gives.
 Int historyLength = 64
 
 /// Takes a roster that a member or the operator brings.
-Wire.DeliverResponse deliver[State<Home>, Secrets, Log, Fail<RpcError>](
+Wire.DeliverResponse deliver[State<Home>, Random, Log, Fail<RpcError>](
   Wire.DeliverRequest request
 ) {
   if !_isInForce(request.roster) {
@@ -58,13 +60,13 @@ fromTheEdge[Deciding](Wire.WatchPeersResponse message) {
 }
 
 /// Gives every member a key, and forgets what was kept for those who are none any more.
-settle[State<Home>, Secrets]() {
+settle[State<Home>, Random]() {
   home = State.get()
   members = home.members().map((member) -> member.publicKey)
   known = Set.fromArray(members ++ home.takingPart().map((machine) -> machine.publicKey))
   pairs = members.map((key) -> match home.pairs.get(key) {
     Some(keys) -> (key, keys),
-    None -> (key, PairKeys(current = Secrets.unguessable(), proven = None, trial = None))
+    None -> (key, PairKeys(current = Key.random(), proven = None, trial = None))
   })
   State.update((before) -> Home(
     ...before,
@@ -74,7 +76,7 @@ settle[State<Home>, Secrets]() {
 }
 
 // Takes the roster when it is the next, and says whether it is the one in force then.
-Bool _isInForce[State<Home>, Secrets, Log](Option<Wire.SignedRoster> roster) {
+Bool _isInForce[State<Home>, Random, Log](Option<Wire.SignedRoster> roster) {
   home = State.get()
   taken =
     roster.map((message) -> try(() -> Chain.take(home.settings.trust, home.approved, message)))

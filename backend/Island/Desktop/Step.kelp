@@ -2,7 +2,7 @@
 /// it knows next, and what the connections are told.
 
 import Island.Desktop.Diary (Kind)
-import Island.Desktop.Helper (Callers, Delivery, Files, Helper, Secrets, Ticket, Tunnel, User)
+import Island.Desktop.Helper (Callers, Delivery, Files, Helper, Signatures, Ticket, Tunnel, User)
 import Island.Desktop.Keys
 import Island.Desktop.Kept
 import Island.Desktop.News
@@ -13,6 +13,7 @@ import Lib.Ip (Ip)
 import Std.Bytes (Bytes)
 import Std.Log (Log)
 import Std.Map (Map)
+import Std.Random (Random)
 import Std.Time (Instant)
 
 type Event =
@@ -32,7 +33,7 @@ type Event =
   | Worked(Result<String, ()>)
 
 /// What follows from an event, when the interface is like this.
-(Array<(Ticket, Delivery)>, Helper) step[Files, Secrets, Log](
+(Array<(Ticket, Delivery)>, Helper) step[Files, Random, Signatures, Log](
   Helper helper,
   Instant now,
   Option<Helper.Interface> interface,
@@ -46,7 +47,7 @@ type Event =
   (told, after)
 }
 
-_follow[State<Helper>, Callers, Files, Secrets, Log](
+_follow[State<Helper>, Callers, Files, Random, Signatures, Log](
   Event event,
   Option<Helper.Interface> interface,
   Instant now
@@ -77,7 +78,7 @@ _follow[State<Helper>, Callers, Files, Secrets, Log](
   Tunnels.announce()
 }
 
-_answer[State<Helper>, Callers, Files, Secrets, Log](
+_answer[State<Helper>, Callers, Files, Random, Signatures, Log](
   Ticket ticket,
   User user,
   Request request,

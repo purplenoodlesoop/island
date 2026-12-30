@@ -6,7 +6,6 @@
 
 import Island.Approval (Approved, SignedRoster, Trust)
 import Island.Calls (Callers, Ticket)
-import Island.Code (Code)
 import Island.Digest (NetworkDigest)
 import Island.Invitations (Invitations)
 import Island.LockKey (LockKey)
@@ -17,7 +16,6 @@ import Island.V1.Island as Wire
 import Lib.Ip (Endpoint, Ip)
 import Lib.Key (Key)
 import Lib.MlKem (Encapsulated, StoredKey)
-import Lib.Sealing (Nonce)
 import Island.UdpPassage (Passage)
 import Lib.X25519 (PublicKey)
 import Std.Array
@@ -129,14 +127,6 @@ type Audience =
   /// Where home is, for a member or, as `None`, for the edge's own command line.
   | AboutHome(Option<PublicKey>)
   | AboutNeighbours(PublicKey)
-
-/// What is drawn at random and has to be unguessable.
-effect Secrets {
-  Code code(),
-  Nonce nonce(),
-  /// A new secret for the owner of the key, and what tells it to them.
-  Encapsulated secretFor(MlKem.PublicKey key)
-}
 
 /// The descriptor that the operator configures, which may change while the edge runs.
 effect Deployment {

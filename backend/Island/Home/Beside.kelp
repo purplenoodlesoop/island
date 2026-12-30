@@ -13,33 +13,28 @@ import Island.Ssh.Certifying (Order)
 import Island.Ssh.Keygen (KeygenError)
 import Island.V1.Island as Wire
 import Lib.Ip (Ip)
-import Lib.Key (Key)
-import Lib.MlKem (Encapsulated)
 import Lib.Rpc (RpcError)
 import Std.Bytes (Bytes)
 import Std.Log (Log)
+import Std.Random (Random)
 import Std.Time (Instant)
 
 /// Something that happens to home: what the owner does about it, at the moment it gets to it.
 type Turn(fn[Deciding, Callers](Instant))
 
 /// Work beside the owner, by the name of its duty. It gives the owner a turn for each result.
-type Work(Duty duty, fn[Go, Async, Outside](fn[Async](Turn)) run)
+type Work(Duty duty, fn[Random, Async, Outside](fn[Async](Turn)) run)
 
 /// What deciding takes.
-type Deciding = [State<Home>, Jobs, Secrets, Log]
+type Deciding = [State<Home>, Jobs, Random, Signatures, Log]
 
 /// Starts work once all that follows from a turn is on disk and in the kernel.
 effect Jobs {
   start(Work work)
 }
 
-/// What is drawn at random, or takes a key that home keeps.
-effect Secrets {
-  Key unguessable(),
-  /// A new secret for the owner of the key, and what tells it to them.
-  Encapsulated secretFor(MlKem.PublicKey key),
-  /// Signs with the key of home's directory.
+/// Signs with the key of home's directory.
+effect Signatures {
   HomeSignature sign(Bytes message)
 }
 
@@ -64,7 +59,7 @@ effect Outside {
 /// nothing happens. `then` gets the state as it is by then, which may have changed meanwhile.
 begin[State<Home>, Jobs](
   Duty duty,
-  a fn[Go, Async, Outside]() work,
+  a fn[Random, Async, Outside]() work,
   fn[Deciding, Callers](a, Instant) then
 ) {
   if !isBusy(State.get(), duty) {

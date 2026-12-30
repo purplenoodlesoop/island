@@ -5,6 +5,8 @@ import Island.TestKeys
 import Lib.Certificate
 import Lib.Rpc.Server (Listen)
 import Std.File (FileError)
+import Std.Random (Random)
+import Std.Time (Clock)
 
 theModulesFileIsReadAndTheKeysAreMadeOnce[Test, Go, Async]() {
   with folder = within()
@@ -32,14 +34,16 @@ aMistakeIsReportedWithItsPlace[Test, Go, Async]() {
   }
 }
 
-within[Go, r](fn[Go, Fail<FileError>, r](String) action) {
+within[Test, Go](fn[Test, Random, Clock, Go, Fail<FileError>](String) action) {
+  with Random.runSeeded(1)
+  with Time.fromUnix(1_795_700_000).runClockFrom()
   match try(() -> File.temporary(action)) {
     Ok(()) -> (),
     Err(error) -> unreachable(error.errorMessage())
   }
 }
 
-Config.Config loaded[Go, Async, Fail<FileError>](String folder, String text) {
+Config.Config loaded[Random, Clock, Go, Fail<FileError>](String folder, String text) {
   path = "${folder}/coordinator.json"
   File.write(path, text)
   match try(() -> Config.load(path)) {

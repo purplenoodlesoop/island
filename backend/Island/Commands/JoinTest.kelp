@@ -3,7 +3,7 @@
 import Island.Code
 import Island.Commands.Join (ByHand, Enrolment, Joining, Membership, Peer)
 import Island.Coordinator.Config (Config)
-import Island.Coordinator.Edge (Deployment, Secrets, Settings)
+import Island.Coordinator.Edge (Deployment, Settings)
 import Island.Coordinator.Server
 import Island.Coordinator.ServerTest
 import Island.Coordinator.Store
@@ -19,9 +19,8 @@ import Lib.Base64
 import Lib.Certificate (Certificate, Identity)
 import Lib.Ip (Endpoint)
 import Lib.Rpc (Address, RpcError)
-import Lib.Rpc.Client (Connection, Options, Security, Target)
+import Lib.Rpc.Client (CallStreams, Calls, Connection, Options, Security, Target)
 import Lib.Rpc.Server as RpcServer (Listen)
-import Lib.Sealing
 import Lib.Sqlite (Sqlite)
 import Lib.Unix (Callers)
 import Lib.WireGuard (Device, WireGuard)
@@ -74,6 +73,7 @@ whoeverIsRefusedIsTold[Test, Go, Async]() {
 }
 
 aNetworkThatWasNotNamedIsRefused[Test, Go]() {
+  with Random.runSeeded(1)
   link = InviteLink.InviteLink(
     code = TestKeys.found(Code.parse("c")),
     edge = Destination(host = "edge.example", port = 7443),
@@ -115,10 +115,15 @@ scriptsReadTheMembership[Test]() {
 
 type Running(String folder, Settings settings)
 
-withEdge[Test, Go, Async](Bool hasTls, fn[Test, Go, Async](Running) action) {
+withEdge[Test, Go, Async](
+  Bool hasTls,
+  fn[Test, Random, Calls, CallStreams, Go, Async](Running) action
+) {
+  with Random.run()
+  with Client.run()
   done = try(() -> File.temporary((folder) -> {
     settings = TestEdge.settings()
-    port = Random.run(() -> TestKeys.found(UInt16.fromInt(Random.between(20000, 60000))))
+    port = TestKeys.found(UInt16.fromInt(Random.between(20000, 60000)))
     Identity(certificate, privateKey) =
       Certificate.selfSigned("island", Time.runClock(() -> Clock.now()), Time.hours(1))
     File.write("${folder}/edge.crt", certificate.format())
@@ -152,7 +157,7 @@ withEdge[Test, Go, Async](Bool hasTls, fn[Test, Go, Async](Running) action) {
   }
 }
 
-serve[Go, Async](String folder, Settings settings, Listen enrolment, Network network) {
+serve[Random, Go, Async](String folder, Settings settings, Listen enrolment, Network network) {
   local = Plain(Endpoint(ip = TestKeys.found(Ip.parse("127.0.0.1")), port = 0))
   config = Config(
     settings,
@@ -167,15 +172,12 @@ serve[Go, Async](String folder, Settings settings, Listen enrolment, Network net
   )
   _ = try(() -> Sqlite.open(config.database, Store.schema, () -> try(() -> {
     edge = Store.load(settings)
-    _ = try(() -> Time.runClock(() -> Random.run(() -> match Server.run(config, edge) {
+    _ = try(() -> Time.runClock(() -> match Server.run(config, edge) {
       WireGuard.read(_) -> Ok(Device(privateKey = None, listenPort = 0, peers = [])),
       WireGuard.change(_, _) -> Ok(()),
       Deployment.configured() -> Some(network),
-      Secrets.code() -> Code.random(),
-      Secrets.nonce() -> Sealing.random(),
-      Secrets.secretFor(key) -> key.encapsulate(),
       Log.write(_, _, _) -> ()
-    })))
+    }))
   })))
 }
 
@@ -208,7 +210,7 @@ Network networkOf(Settings settings, Destination enrolment, Bytes.Bytes certific
   )
 }
 
-Wire.InviteResponse invite[Go, Async](Running edge) {
+Wire.InviteResponse invite[Calls, Async](Running edge) {
   target = Target(to = Client.At(Socket("${edge.folder}/admin.sock")), security = Plaintext)
   request = Wire.InviteRequest(pin = True, address = "", slot = "")
   answer = try(() ->
@@ -234,7 +236,7 @@ Joining device(Int number) {
   )
 }
 
-Result<Trouble, Membership<Peer>> joined[Go, Async](Joining joining) {
+Result<Trouble, Membership<Peer>> joined[Random, Calls, Go, Async](Joining joining) {
   Join.run(() -> try(() -> joining.join()))
 }
 

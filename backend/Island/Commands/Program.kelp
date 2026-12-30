@@ -14,24 +14,31 @@ import Island.Member.Program (Following, Serving)
 import Island.SshAccess (Access)
 import Island.Trouble (Trouble)
 import Lib.Command
+import Lib.Rpc.Client (Calls, CallStreams)
 import Std.File
 import Std.Json
 import Std.Process
+import Std.Random (Random)
 import Std.Time
+
+/// What every command may do.
+type Around = [Go, Async, Random, Calls, CallStreams, Fail<Trouble>]
 
 /// What runs for as long as the machine does and changes its network.
 type Services(
-  fn[Go, Async, Fail<Trouble>](Following) follow,
-  fn[Go, Async, Fail<Trouble>](Serving) machine,
-  fn[Go, Async, Fail<Trouble>](Desktop.Request) tunneld
+  fn[Around](Following) follow,
+  fn[Around](Serving) machine,
+  fn[Around](Desktop.Request) tunneld
 )
 
 run[Go, Async](Services services) {
   request = CommandLine.island.run()
+  with Random.run()
+  with Client.run()
   Trouble.runProgram(() -> services._answer(request))
 }
 
-_answer[Go, Async, Fail<Trouble>](Services services, Request request) {
+_answer[Around](Services services, Request request) {
   Services(follow, machine, tunneld) = services
   match request {
     CommandLine.Join(joining) -> Process.print(Join.run(() -> joining.join()).format().expose()),
@@ -49,7 +56,7 @@ _answer[Go, Async, Fail<Trouble>](Services services, Request request) {
 }
 
 // Runs a command of whoever signs, with the trust file at this path.
-_atHome[Go, Async, Fail<Trouble>](
+_atHome[Go, Async, Fail<Trouble>, Calls](
   String path,
   fn[Operator, Rosters, Go, Fail<Trouble>](Trust) command
 ) {

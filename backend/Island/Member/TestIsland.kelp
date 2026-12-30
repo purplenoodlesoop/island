@@ -24,6 +24,7 @@ import Lib.X25519 (PublicKey)
 import Std.Array
 import Std.Bytes
 import Std.Map (Map)
+import Std.Random (Random)
 import Std.Set
 import Std.Time (Instant)
 
@@ -170,7 +171,7 @@ Wire.SignedDirectory fromHome[Go](Directory directory) {
 }
 
 /// The answer of a device to an offer, and the key that the pair then has. Home signs its own.
-(Wire.PairResponse, Key) answerOf[Go](Int device, Offer offer) {
+(Wire.PairResponse, Key) answerOf[Random, Go](Int device, Offer offer) {
   Encapsulated(secret, ciphertext) = offer.kem.encapsulate()
   proofKey = TestKeys.found(Pair.proofKey(TestKeys.privateKey(device), offer.from))
   answer = offer.answer(proofKey, ciphertext)

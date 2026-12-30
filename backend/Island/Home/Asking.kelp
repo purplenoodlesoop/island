@@ -8,10 +8,11 @@ import Island.V1.Island as Wire
 import Lib.Command (Commands)
 import Lib.Http (Http, Patience, Response, Status)
 import Lib.Ip (Ip)
+import Lib.Rpc.Client (Calls, CallStreams)
 import Lib.Url (Url)
 import Std.File
 import Std.Task
-import Std.Time (Duration)
+import Std.Time (Clock, Duration)
 
 /// Whom home asks. The services answer with an address and nothing else.
 type Others(EdgeAccess edge, Array<String> addressServices, String sshFolder)
@@ -20,7 +21,10 @@ type Others(EdgeAccess edge, Array<String> addressServices, String sshFolder)
 Duration patience = Time.seconds(10)
 
 /// Handles `Outside`.
-a really[Go, Async, Http, Commands, r](Others others, a fn[Outside, r]() action) {
+a really[Calls, CallStreams, Clock, Go, Async, Http, Commands, r](
+  Others others,
+  a fn[Outside, Clock, r]() action
+) {
   Others(edge, addressServices, sshFolder) = others
   match action() {
     Outside.watchPeers(hear) ->

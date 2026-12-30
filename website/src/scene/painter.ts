@@ -1,4 +1,5 @@
 import { ink, type Ink } from "./palette.ts";
+import { ripples } from "./ripples.ts";
 import {
   crate,
   hut,
@@ -43,9 +44,13 @@ type Layout = {
   readonly narrow: boolean;
 };
 
+export type Touch = "trail" | "splash";
+
 export type Painter = {
   readonly resize: (mood: Mood) => void;
   readonly draw: (frame: Frame, tick: number, steps: number) => void;
+  readonly touch: (kind: Touch, across: number, down: number, tick: number) => void;
+  readonly isRippling: (tick: number) => boolean;
 };
 
 const widthOf = (sprite: Sprite): number => sprite[0]?.length ?? 0;
@@ -83,6 +88,7 @@ export const painter = (back: HTMLCanvasElement, front: HTMLCanvasElement): Pain
   let shown = "";
   let at = layoutOf(1, 1);
   const fleet = boats();
+  const rings = ripples();
   let placed = false;
 
   const dot = (color: Ink, x: number, y: number, w = 1, h = 1): void => {
@@ -307,7 +313,8 @@ export const painter = (back: HTMLCanvasElement, front: HTMLCanvasElement): Pain
       at.sea +
       laneOf(boat) -
       boat.sprite.length +
-      Math.round(Math.sin(tick / 13 + index * 2) * 0.7);
+      Math.round(Math.sin(tick / 13 + index * 2) * 0.7) -
+      rings.lift(boat.x + widthOf(boat.sprite) / 2, at.sea + laneOf(boat), tick, at);
     stamp(boat.sprite, boat.x, y, { flip: boat.heading === -1 });
     const width = widthOf(boat.sprite);
     const wake = boat.heading === 1 ? boat.x - 3 : boat.x + width - 1;
@@ -465,13 +472,16 @@ export const painter = (back: HTMLCanvasElement, front: HTMLCanvasElement): Pain
     tower(frame.mood, frame.trick);
   };
 
-  const drawFront = (frame: Frame, tick: number): void => {
+  const drawFront = (frame: Frame, tick: number, steps: number): void => {
     const { mood, trick, progress } = frame;
     const top = frontTop(mood);
     context = ahead;
     context.setTransform(1, 0, 0, 1, 0, -top);
     context.clearRect(0, top, at.width, at.height - top);
     water(tick);
+    if (steps > 0) {
+      rings.draw(dot, tick, at);
+    }
     shore(mood, trick, tick);
     for (const [index, boat] of fleet.entries()) {
       float(boat, index, tick);
@@ -507,7 +517,11 @@ export const painter = (back: HTMLCanvasElement, front: HTMLCanvasElement): Pain
         }
       }
       drawBack(frame, tick);
-      drawFront(frame, tick);
+      drawFront(frame, tick, steps);
     },
+    touch: (kind, across, down, tick) => {
+      rings[kind](Math.round(across * at.width), Math.round(down * at.height), tick, at);
+    },
+    isRippling: rings.isMoving,
   };
 };

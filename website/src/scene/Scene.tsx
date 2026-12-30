@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { painter } from "./painter.ts";
+import { painter, type Touch } from "./painter.ts";
 import * as s from "./scene.css.ts";
 import { attemptsIn, quiet, type Mood } from "./story.ts";
 
@@ -7,11 +7,13 @@ const attemptTicks = 88;
 const tickMs = 50;
 const calmMs = 125;
 const evilMs = 100;
+const ripplingMs = 50;
 const patienceMs = 90_000;
 
 const signs = ["pointermove", "pointerdown", "keydown", "scroll", "focus"] as const;
 
 export const Scene = () => {
+  const scene = useRef<HTMLElement>(null);
   const back = useRef<HTMLCanvasElement>(null);
   const front = useRef<HTMLCanvasElement>(null);
   const [mood, setMood] = useState<Mood>({ evil: false, dark: false });
@@ -27,9 +29,9 @@ export const Scene = () => {
   };
 
   useEffect(() => {
-    const [behind, ahead] = [back.current, front.current];
+    const [whole, behind, ahead] = [scene.current, back.current, front.current];
     const paints = behind === null || ahead === null ? undefined : painter(behind, ahead);
-    if (behind === null || paints === undefined) {
+    if (whole === null || behind === null || paints === undefined) {
       return undefined;
     }
     const still = globalThis.matchMedia("(prefers-reduced-motion: reduce)");
@@ -67,7 +69,8 @@ export const Scene = () => {
         return;
       }
       const { mood: shown } = current.current;
-      const lasts = shown.evil || shown.dark ? evilMs : calmMs;
+      const calm = shown.evil || shown.dark ? evilMs : calmMs;
+      const lasts = paints.isRippling(tick) ? ripplingMs : calm;
       const steps = lasts / tickMs;
       const isNext = advance(steps);
       if (!still.matches) {
@@ -89,6 +92,18 @@ export const Scene = () => {
       lastSign = performance.now();
       wake();
     };
+    const touch =
+      (kind: Touch) =>
+      (event: PointerEvent): void => {
+        if (still.matches) {
+          return;
+        }
+        const box = behind.getBoundingClientRect();
+        const across = (event.clientX - box.left) / box.width;
+        paints.touch(kind, across, (event.clientY - box.top) / box.height, tick);
+      };
+    const trail = touch("trail");
+    const splash = touch("splash");
     const fit = (): void => {
       paints.resize(current.current.mood);
       draw(still.matches ? 0 : 0.001);
@@ -112,6 +127,8 @@ export const Scene = () => {
     for (const name of signs) {
       globalThis.addEventListener(name, sign, { passive: true });
     }
+    whole.addEventListener("pointermove", trail, { passive: true });
+    whole.addEventListener("pointerdown", splash, { passive: true });
     wake();
     return () => {
       globalThis.clearTimeout(timer);
@@ -119,6 +136,8 @@ export const Scene = () => {
       watched.disconnect();
       still.removeEventListener("change", restyle);
       globalThis.document.removeEventListener("visibilitychange", sign);
+      whole.removeEventListener("pointermove", trail);
+      whole.removeEventListener("pointerdown", splash);
       for (const name of signs) {
         globalThis.removeEventListener(name, sign);
       }
@@ -128,7 +147,7 @@ export const Scene = () => {
   const attempts = attemptsIn(mood);
   const attempt = attempts[turn % Math.max(1, attempts.length)];
   return (
-    <section class={s.scene} data-evil={mood.evil} aria-label="The island">
+    <section ref={scene} class={s.scene} data-evil={mood.evil} aria-label="The island">
       <canvas ref={back} class={s.canvas} aria-hidden="true" />
       <canvas ref={front} class={s.sea} aria-hidden="true" />
       <div class={s.words}>

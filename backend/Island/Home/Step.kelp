@@ -2,7 +2,7 @@
 /// next, what the callers are told, and what work begins beside.
 
 import Island.Calls (Call, Callers, Origin, Told)
-import Island.Home.Beside (Deciding, Jobs, Secrets, Turn, Work)
+import Island.Home.Beside (Deciding, Jobs, Signatures, Turn, Work)
 import Island.Home.Certificates
 import Island.Home.Dialling
 import Island.Home.Directories
@@ -17,12 +17,13 @@ import Island.Links
 import Island.Serving (Event)
 import Lib.WireGuard (Device)
 import Std.Log (Log)
+import Std.Random (Random)
 import Std.Time (Instant)
 
 /// What follows from an event.
 type Outcome(Home home, Array<Told> told, Array<Work> begun)
 
-Outcome step[Secrets, Log](Home home, Instant now, Event<Turn, HomeMethod> event) {
+Outcome step[Random, Signatures, Log](Home home, Instant now, Event<Turn, HomeMethod> event) {
   ((((), told), begun), after) = runState(home, () -> runState([], () ->
     match Calls.collected(() -> _follow(event, now)) {
       Jobs.start(work) -> State.update((all) -> all ++ [work])

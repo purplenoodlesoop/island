@@ -3,7 +3,7 @@
 
 import Island.Calls (Call, Callers, Origin, Ticket, Told)
 import Island.Links (Change, Transition)
-import Island.Member.Beside (Deciding, Jobs, Secrets, Turn)
+import Island.Member.Beside (Deciding, Jobs, Turn)
 import Island.Member.Neighbours
 import Island.Member.Node (Node, Stream)
 import Island.Member.Rosters
@@ -20,6 +20,7 @@ import Lib.Rpc (RpcError, Status)
 import Lib.WireGuard (Peer)
 import Std.Bytes (Bytes)
 import Std.Log (Log)
+import Std.Random (Random)
 import Std.Time (Duration, Instant)
 
 type NodeMethod = Method<Option<Member>, Standing, Deciding>
@@ -39,11 +40,7 @@ Duration sameWake = Time.seconds(5)
 Array<NodeMethod> machine = [Methods.unary(Wire.machinePair, [AsMember], _pair)]
 
 /// What follows from an event.
-(Array<Told>, Node) step[Jobs, Secrets, Log](
-  Node node,
-  Instant now,
-  Event<Turn, NodeMethod> event
-) {
+(Array<Told>, Node) step[Jobs, Random, Log](Node node, Instant now, Event<Turn, NodeMethod> event) {
   ((_, told), after) = runState(node, () -> Calls.collected(() -> {
     match event {
       Called(ticket, origin, method, request) -> _answer(ticket, origin, method, request, now),

@@ -48,7 +48,9 @@ aStoreThatRefusesIsToldToTheDevice[Test, Go, Async]() {
 }
 
 aBatchComesOverTheNetwork[Test, Go, Async]() {
-  port = Random.run(() -> Random.between(20000, 60000))
+  with Random.run()
+  with Client.run()
+  port = Random.between(20000, 60000)
   target = Target(
     to = At(Host(host = "127.0.0.1", port = TestKeys.found(UInt16.fromInt(port)))),
     security = Plaintext
@@ -89,6 +91,7 @@ Sender sender = Sender(publicKey = TestKeys.privateKey(10).publicOf(), name = "l
   String members,
   Http.Status status
 ) {
+  with Random.run()
   done = try(() -> File.temporary((folder) -> {
     File.write("${folder}/members", members)
     keys = loaded(folder)
@@ -107,7 +110,7 @@ Sender sender = Sender(publicKey = TestKeys.privateKey(10).publicOf(), name = "l
   }
 }
 
-Keys loaded[Go](String folder) {
+Keys loaded[Random, Go](String folder) {
   match try(() -> LogDrain.loadKeys(folder)) {
     Ok(made) -> made,
     Err(error) -> unreachable(error.words)
@@ -127,7 +130,7 @@ Keys loaded[Go](String folder) {
   })
 }
 
-Wire.ShipRequest sealedFor[Go](Keys keys) {
+Wire.ShipRequest sealedFor[Random](Keys keys) {
   Encapsulated(secret = agreed, ciphertext) = keys.kem.publicOf().encapsulate()
   drain = keys.x25519.publicOf()
   own = TestKeys.found(TestKeys.privateKey(10).agree(drain))

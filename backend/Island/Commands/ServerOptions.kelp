@@ -15,6 +15,7 @@ import Lib.InterfaceName (InterfaceName)
 import Lib.Ip (Ip, Prefix)
 import Lib.X25519 (PublicKey)
 import Std.Int
+import Std.Random (Random)
 
 /// What has no usual value is asked for when it is missing, and is an `Option` until then.
 type ServerOptions(
@@ -94,7 +95,7 @@ type Settled(
 )
 
 /// Asks for what is missing, reads the lock keys, and makes the tunnel's key when there is none.
-Settled settle[Operator, Go, Fail<Trouble>](ServerOptions options) {
+Settled settle[Operator, Random, Go, Fail<Trouble>](ServerOptions options) {
   Settled(
     interface = options.interface,
     pool = Pool(

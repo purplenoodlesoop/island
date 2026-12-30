@@ -6,29 +6,24 @@ import Island.Member.Node (Duty, Node)
 import Island.Pair (Offer)
 import Island.V1.Island as Wire
 import Lib.Ip (Endpoint, Ip)
-import Lib.MlKem (Encapsulated)
 import Lib.Rpc (RpcError)
 import Std.Log (Log)
+import Std.Random (Random)
 import Std.Time (Instant)
 
 /// Something that happens to the device: what the owner does about it, at the moment it gets to it.
 type Turn(fn[Deciding](Instant))
 
 /// Work beside the owner, which gives the owner a turn for each result.
-type Work(fn[Go, Async, Outside](fn[Async](Turn)))
+type Work(fn[Random, Async, Outside](fn[Async](Turn)))
 
 /// What deciding takes.
-type Deciding = [State<Node>, Jobs, Secrets, Log]
+type Deciding = [State<Node>, Jobs, Random, Log]
 
 /// Starts and ends work, once all that follows from a turn is in the kernel.
 effect Jobs {
   start(Int number, Work work),
   cancel(Int number)
-}
-
-effect Secrets {
-  /// A new secret for the owner of the key, and what tells it to them.
-  Encapsulated secretFor(MlKem.PublicKey key)
 }
 
 /// How an offer reaches its other end.
@@ -61,7 +56,7 @@ effect Outside {
 /// Does the work beside, in place of any other with this duty, and then this with its result.
 begin[State<Node>, Jobs](
   Duty duty,
-  a fn[Go, Async, Outside]() work,
+  a fn[Random, Async, Outside]() work,
   fn[Deciding](a, Instant) then
 ) {
   follow(duty, (fn[Async](()) _) -> work(), (_, _) -> (), then)
@@ -70,7 +65,7 @@ begin[State<Node>, Jobs](
 /// The same for work that has something to say as it goes: `hear` gets that.
 follow[State<Node>, Jobs](
   Duty duty,
-  b fn[Go, Async, Outside](fn[Async](a)) work,
+  b fn[Random, Async, Outside](fn[Async](a)) work,
   fn[Deciding](a, Instant) hear,
   fn[Deciding](b, Instant) then
 ) {

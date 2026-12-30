@@ -1,7 +1,7 @@
 /// The keys that home agrees with its members: a new one whenever a member offers, and back to the
 /// last that worked when no handshake follows a new one.
 
-import Island.Home.Beside (Deciding, Outside, Secrets)
+import Island.Home.Beside (Deciding, Outside, Signatures)
 import Island.Home.Home (Duty, Home, PairKeys, Trial)
 import Island.HomeSignature (HomeSignature)
 import Island.Pair (Answer, Offer)
@@ -12,6 +12,7 @@ import Lib.MlKem (Encapsulated)
 import Lib.X25519 (PublicKey)
 import Std.Log (Log)
 import Std.Map
+import Std.Random (Random)
 import Std.Time (Duration, Instant)
 
 /// How an offer came, which decides how the new key is put in place.
@@ -27,7 +28,7 @@ Duration patience = Time.minutes(3)
 
 /// Answers an offer and puts its key in use, `None` when it is not a member's own, not of now, or
 /// was answered before. Home signs the answer, so that a member can trust the first.
-Option<(Answer, HomeSignature)> answer[State<Home>, Secrets, Log](
+Option<(Answer, HomeSignature)> answer[State<Home>, Random, Signatures, Log](
   Offer offer,
   Way way,
   Instant now
@@ -38,7 +39,7 @@ Option<(Answer, HomeSignature)> answer[State<Home>, Secrets, Log](
   match (home.pairs.get(from), Pair.proofKey(home.settings.privateKey, from)) {
     (Some(_), _) if home.answered.contains(digest) -> None,
     (Some(keys), Some(proofKey)) if offer.isAcceptable(proofKey, now) -> {
-      Encapsulated(secret, ciphertext) = Secrets.secretFor(kem)
+      Encapsulated(secret, ciphertext) = kem.encapsulate()
       fallback = match keys.trial {
         Some(trial) -> trial.fallback,
         None -> keys.proven.getOr(keys.current)
@@ -53,7 +54,7 @@ Option<(Answer, HomeSignature)> answer[State<Home>, Secrets, Log](
       )
       State.update((before) -> Home(...before, answered = home.answered.insert(digest, now)))
       Log.info("paired with ${from}", [])
-      signature = Secrets.sign(offer.answerBytes(ciphertext))
+      signature = Signatures.sign(offer.answerBytes(ciphertext))
       Some((offer.answer(proofKey, ciphertext), signature))
     },
     (Some(_), _) -> {

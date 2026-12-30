@@ -2,9 +2,9 @@
 
 import Island.Desktop.Config (Config)
 import Island.Desktop.Folder
-import Island.Desktop.Helper (Files, Secrets, Settings, Tunnel, Work)
+import Island.Desktop.Helper (Files, Signatures, Settings, Tunnel, Work)
 import Island.Desktop.Message
-import Island.Desktop.Unguessable
+import Island.Desktop.Keys
 import Island.Desktop.Server (Outside, Process, System)
 import Island.Desktop.TestHelper
 import Lib.Ip
@@ -13,6 +13,7 @@ import Std.Array
 import Std.Bytes (Bytes)
 import Std.File (FileError)
 import Std.Log (Log)
+import Std.Random (Random)
 import Std.String
 import Std.Task
 import Std.Time (Clock)
@@ -165,9 +166,9 @@ waitFor[Go, Async](String path) {
 // one reason.
 a pretending[Go, Async, r](
   String folder,
-  a fn[System, Outside, Files, Secrets, Clock, Log, r]() action
+  a fn[System, Outside, Files, Random, Signatures, Clock, Log, r]() action
 ) {
-  (result, _) = runState(None, () -> Time.runClock(() -> Unguessable.run(() ->
+  (result, _) = runState(None, () -> Time.runClock(() -> Random.run(() -> Keys.signing(() ->
     Folder.run(folder, () -> match action() {
       System.interface() -> Ok(State.get()),
       System.perform(work) -> {
@@ -184,6 +185,6 @@ a pretending[Go, Async, r](
       Outside.locate(host) -> if host == "home.example" { Ip.parse("192.0.2.1") } else { None },
       Log.write(_, _, _) -> ()
     })
-  )))
+  ))))
   result
 }

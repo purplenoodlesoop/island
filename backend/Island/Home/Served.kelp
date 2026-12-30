@@ -2,7 +2,7 @@
 /// answers it.
 
 import Island.Calls (Call)
-import Island.Home.Beside (Deciding, Secrets)
+import Island.Home.Beside (Deciding, Signatures)
 import Island.Home.Certificates
 import Island.Home.Directories
 import Island.Home.Home (Home)
@@ -14,6 +14,7 @@ import Island.PairMessage
 import Island.V1.Island as Wire
 import Lib.Rpc (RpcError, Status)
 import Std.Log (Log)
+import Std.Random (Random)
 
 type HomeMethod = Method<Identity, Standing, Deciding>
 
@@ -33,7 +34,7 @@ Array<HomeMethod> hub = [
 
 Array<Standing> _everybody = [AsDevice, AsAnother]
 
-Wire.HubPairResponse _pair[State<Home>, Secrets, Log, Fail<RpcError>](
+Wire.HubPairResponse _pair[State<Home>, Random, Signatures, Log, Fail<RpcError>](
   Call<Identity> call,
   Wire.HubPairRequest request
 ) {

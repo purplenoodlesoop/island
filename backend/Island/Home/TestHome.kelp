@@ -3,7 +3,7 @@
 import Island.Approval (SignedRoster, Trust)
 import Island.Calls (Delivery, Origin, Ticket, Told)
 import Island.EdgeKeys
-import Island.Home.Beside (Outside, Secrets, Turn, Work)
+import Island.Home.Beside (Outside, Signatures, Turn, Work)
 import Island.Home.Home (Home, Machine, Offered, PairKeys, Settings)
 import Island.Home.Served (HomeMethod)
 import Island.Home.Step (Outcome)
@@ -26,6 +26,7 @@ import Std.Bytes (Bytes)
 import Std.Chan
 import Std.Log (Log)
 import Std.Map
+import Std.Random (Random)
 import Std.Set
 import Std.Time (Instant)
 
@@ -110,7 +111,11 @@ Home new = settings.empty(EdgeKeys.start(base, base, [], start), start)
 Key base = TestKeys.sharedKey(3)
 
 /// Runs the action on a home where these people are members, and the edge knows it.
-a with[Go, Async, r](Array<Person> people, a fn[State<Home>, Go, Async, r]() action) {
+a with[Test, Go, Async, r](
+  Array<Person> people,
+  a fn[State<Home>, Random, Test, Go, Async, r]() action
+) {
+  with Random.runSeeded(1)
   (result, _) = runState(new, () -> {
     first = calls(0, stranger, 1, Wire.hubDeliver.path, delivering(firstRoster(people)))
     _ = goesOn(0, first, others)
@@ -130,13 +135,13 @@ type Others(
 Others others = Others(isEdgeThere = True, spoken = [], addresses = [])
 
 /// Has the work done that an event began, and all that it leads to. Gives what others were asked.
-Array<String> goesOn[State<Home>, Go, Async](Int second, Outcome outcome, Others answering) {
+Array<String> goesOn[State<Home>, Random, Async](Int second, Outcome outcome, Others answering) {
   (asked, turns) = done(outcome, answering)
   asked ++ turns.flatMap((turn) -> goesOn(second, happens(second, turn), answering))
 }
 
 /// Has the work done that an event began: what others were asked, and the turns that it gives.
-(Array<String>, Array<Turn>) done[Go, Async](Outcome outcome, Others answering) {
+(Array<String>, Array<Turn>) done[Async, Random](Outcome outcome, Others answering) {
   Others(isEdgeThere, spoken, addresses) = answering
   given = Chan.make(16)
   (_, asked) = runState([], () -> outcome.begun.forEach((Work(run, ...)) ->
@@ -190,12 +195,12 @@ Wire.DeliverRequest delivering(SignedRoster signed) {
 }
 
 /// What follows when this happens, so many seconds after the start.
-Outcome happens[State<Home>, Go](Int second, Turn turn) {
+Outcome happens[State<Home>, Random](Int second, Turn turn) {
   _step(second, Happened(turn))
 }
 
 /// Calls the method with this path from an address.
-Outcome calls[Message<q>, State<Home>, Go](
+Outcome calls[Message<q>, State<Home>, Random](
   Int second,
   Ip from,
   Int ticket,
@@ -206,7 +211,7 @@ Outcome calls[Message<q>, State<Home>, Go](
 }
 
 /// The same from this port.
-Outcome callsFrom[Message<q>, State<Home>, Go](
+Outcome callsFrom[Message<q>, State<Home>, Random](
   Int second,
   Ip from,
   UInt16 port,
@@ -221,12 +226,12 @@ Outcome callsFrom[Message<q>, State<Home>, Go](
 }
 
 /// The caller of a stream takes the last message.
-Outcome takes[State<Home>, Go](Int second, Int ticket) {
+Outcome takes[State<Home>, Random, Random](Int second, Int ticket) {
   _step(second, Taken(Ticket(ticket)))
 }
 
 /// Opens the stream of directories for a device.
-Outcome watches[State<Home>, Go](Int second, Person watcher, Int ticket) {
+Outcome watches[State<Home>, Random](Int second, Person watcher, Int ticket) {
   request = Wire.WatchDirectoryRequest(candidates = [], start = Empty.empty())
   calls(second, watcher.address, ticket, Wire.hubWatchDirectory.path, request)
 }
@@ -303,18 +308,16 @@ SignedRoster _signed[Go](Roster roster) {
   SignedRoster(bytes, roster, signature, countersignatures = [], carried = None)
 }
 
-Outcome _step[State<Home>, Go](Int second, Event<Turn, HomeMethod> event) {
+Outcome _step[State<Home>, Random](Int second, Event<Turn, HomeMethod> event) {
   outcome = pretending(() -> Step.step(State.get(), later(second), event))
   State.update((_) -> outcome.home)
   outcome
 }
 
-/// Secrets as home has them, except that nothing is signed.
-a pretending[Go, r](a fn[Secrets, Log, r]() action) {
+/// Nothing is signed for real.
+a pretending[r](a fn[Signatures, Log, r]() action) {
   match action() {
-    Secrets.unguessable() -> Key.random(),
-    Secrets.secretFor(key) -> key.encapsulate(),
-    Secrets.sign(_) -> HomeSignature(ed25519 = Empty.empty(), mlDsa = Empty.empty()),
+    Signatures.sign(_) -> HomeSignature(ed25519 = Empty.empty(), mlDsa = Empty.empty()),
     Log.write(_, _, _) -> ()
   }
 }

@@ -5,8 +5,8 @@ import Lib.Http
 import Lib.Ip (Ip)
 import Lib.Key (Key)
 import Lib.Protobuf (Message)
-import Lib.Rpc (Address, RpcError, Streaming, Unary)
-import Lib.Rpc.Client (Destination, Options, Security, Target)
+import Lib.Rpc (Address, Calling, RpcError, Streaming, Unary)
+import Lib.Rpc.Client (CallStreams, Calls, Destination, Options, Security, Target)
 import Std.Time (Clock, Duration, Instant)
 
 /// Where the edge serves the caller, and the base key of the caller's link.
@@ -19,7 +19,7 @@ Duration silence = Time.seconds(75)
 Duration patience = Time.seconds(15)
 
 /// Calls the method once.
-a ask[Go, Async, Fail<RpcError>, Message<q>, Message<a>](
+a ask[Calls, Clock, Calling, Message<q>, Message<a>](
   EdgeAccess edge,
   Unary<q, a> method,
   q request
@@ -29,7 +29,7 @@ a ask[Go, Async, Fail<RpcError>, Message<q>, Message<a>](
 }
 
 /// Runs the action on each message of a stream until that ends, or says nothing for `silence`.
-watch[Go, Async, Fail<RpcError>, Message<q>, Message<a>, r](
+watch[CallStreams, Clock, Calling, Message<q>, Message<a>, r](
   EdgeAccess edge,
   Streaming<q, a> method,
   q request,
@@ -43,8 +43,7 @@ Target _target(EdgeAccess edge) {
   Target(to = At(Host(host = edge.address.format(), port = edge.port)), security = edge.security)
 }
 
-Options _options[Go, Async](EdgeAccess edge, String path, Option<Duration> deadline) {
-  now = Time.runClock(() -> Clock.now())
-  proof = EdgeLink.callHeader(edge.base, path, now)
+Options _options[Clock](EdgeAccess edge, String path, Option<Duration> deadline) {
+  proof = EdgeLink.callHeader(edge.base, path, Clock.now())
   Options(...Http.with(Client.usual, EdgeLink.headers.islandCall, proof), deadline)
 }

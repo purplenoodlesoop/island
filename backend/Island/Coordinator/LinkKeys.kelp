@@ -2,7 +2,7 @@
 /// worked out from the link's base, and back to the base when a device lost its place.
 
 import Island.Calls (Call)
-import Island.Coordinator.Edge (Edge, Enrolled, Rotation, Secrets)
+import Island.Coordinator.Edge (Edge, Enrolled, Rotation)
 import Island.Coordinator.Identity (Identity)
 import Island.EdgeLink (Rejoin)
 import Island.V1.Island as Wire
@@ -22,12 +22,12 @@ Duration patience = Time.minutes(1)
 Duration silence = Time.minutes(10)
 
 /// Agrees the next key of the caller's link. Nothing changes until it is confirmed.
-Wire.RotateResponse rotate[State<Edge>, Secrets, Random, Fail<RpcError>](
+Wire.RotateResponse rotate[State<Edge>, Random, Fail<RpcError>](
   Call<Identity> call,
   Wire.RotateRequest request
 ) {
   (peer, base) = _linkOf(State.get(), call)
-  Encapsulated(secret, ciphertext) = Secrets.secretFor(request.kemPublicKey)
+  Encapsulated(secret, ciphertext) = request.kemPublicKey.encapsulate()
   number = Num.fromInt(Random.between(1, Bounded.maximum()))
   key = EdgeLink.rotated(base, secret)
   _setRotation(peer, Agreed(number, key, expires = call.now.add(patience)))

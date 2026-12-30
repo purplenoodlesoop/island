@@ -4,7 +4,7 @@
 import Island.Approval (Trust)
 import Island.EdgeCall (EdgeAccess)
 import Island.Home.Asking (Others)
-import Island.Home.Beside (Outside, Secrets)
+import Island.Home.Beside (Outside, Signatures)
 import Island.Home.Config (Config)
 import Island.Home.Home (Settings)
 import Island.Home.Signing (SigningKey)
@@ -21,10 +21,9 @@ import Island.V1.Island as Wire
 import Lib.Command
 import Lib.Http
 import Lib.Ip (Endpoint, Ip)
-import Lib.Key
 import Lib.MlKem
 import Lib.Rpc (Address, RpcError)
-import Lib.Rpc.Client (Connection, Destination, Options, Security, Target)
+import Lib.Rpc.Client (CallStreams, Calls, Connection, Destination, Options, Security, Target)
 import Lib.WireGuard (Device, Peer, WireGuard)
 import Std.Chan (Chan)
 import Std.File (FileError)
@@ -92,8 +91,12 @@ aMemberPairsOverTheSocketAndTheKeyIsOnDisk[Test, Go, Async]() {
 }
 
 // Runs the action beside a home that has just started for the first time.
-a visiting[Go, Async](a fn[Go, Async, State<Array<Peer>>](Target, String) action) {
-  port = TestKeys.found(UInt16.fromInt(Random.run(() -> Random.between(20000, 60000))))
+a visiting[Go, Async](
+  a fn[Calls, CallStreams, Random, Go, Async, State<Array<Peer>>](Target, String) action
+) {
+  with Random.run()
+  with Client.run()
+  port = TestKeys.found(UInt16.fromInt(Random.between(20000, 60000)))
   target = Target(to = At(Host(host = "127.0.0.1", port)), security = Plaintext)
   with readable()
   with folder = File.temporary()
@@ -110,7 +113,7 @@ a visiting[Go, Async](a fn[Go, Async, State<Array<Peer>>](Target, String) action
   result
 }
 
-serve[Go, Async, State<Array<Peer>>](String folder, UInt16 port) {
+serve[Calls, CallStreams, Random, Go, Async, State<Array<Peer>>](String folder, UInt16 port) {
   signing = match try(() -> Signing.load("${folder}/signing", False)) {
     Ok(key) -> key,
     Err(error) -> unreachable(error.words)
@@ -148,9 +151,9 @@ serve[Go, Async, State<Array<Peer>>](String folder, UInt16 port) {
   }
 }
 
-a pretending[Go, Async, State<Array<Peer>>, r](
+a pretending[Calls, CallStreams, Go, Async, State<Array<Peer>>, r](
   SigningKey signing,
-  a fn[WireGuard, Secrets, Outside, Clock, Log, r]() action
+  a fn[WireGuard, Signatures, Outside, Clock, Log, r]() action
 ) {
   // Nobody serves the edge here.
   edge = EdgeAccess(address = here, port = 1, security = Plaintext, base = TestHome.base)
@@ -162,14 +165,12 @@ a pretending[Go, Async, State<Array<Peer>>, r](
   match world() {
     WireGuard.read(_) -> Ok(Device(privateKey = None, listenPort = 51820, peers = State.get())),
     WireGuard.change(_, _) -> Ok(()),
-    Secrets.unguessable() -> Key.random(),
-    Secrets.secretFor(key) -> key.encapsulate(),
-    Secrets.sign(message) -> signing.sign(message),
+    Signatures.sign(message) -> signing.sign(message),
     Log.write(_, _, _) -> ()
   }
 }
 
-a asked[Go, Async, r](Target target, a fn[Go, Async, Fail<RpcError>, r](Connection) question) {
+a asked[Async, r](Target target, a fn[Async, Fail<RpcError>, r](Connection) question) {
   match try(() -> target.connect(question)) {
     Ok(answer) -> answer,
     Err(error) -> unreachable(error.errorMessage())

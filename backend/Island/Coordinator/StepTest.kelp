@@ -25,6 +25,7 @@ import Lib.WireGuard (Peer)
 import Lib.X25519 (PublicKey)
 import Std.Array
 import Std.Bytes (Bytes)
+import Std.Random (Random)
 import Std.Time
 
 // Standing by while home is silent
@@ -82,14 +83,18 @@ morePairsThanPortsWaitForHome[Test, Go]() {
 }
 
 // The edge with these members, and nobody waiting.
-Edge islandOf[Go](Array<Enrolled> devices) {
+Edge islandOf[Test, Go](Array<Enrolled> devices) {
   signed = TestEdge.signed(TestEdge.firstRoster(devices), [TestEdge.laptop])
   Edge(...TestEdge.joinedBy(devices), approved = Some(Approved(signed, network = None)))
 }
 
 // The edge looks at that second, when it last heard home at another, and the devices at these
 // addresses just now. What it then tells device 10.
-Array<Wire.Door> doorsAt[State<Edge>, Go](Int second, Int home, Array<(Enrolled, String)> devices) {
+Array<Wire.Door> doorsAt[State<Edge>, Random](
+  Int second,
+  Int home,
+  Array<(Enrolled, String)> devices
+) {
   heard = (Int at) -> Some(TestEdge.later(at))
   itself = TestEdge.peer(TestEdge.device(1, "home"), heard(home))
   others = devices.map(((device, place)) -> Peer(
@@ -102,9 +107,9 @@ Array<Wire.Door> doorsAt[State<Edge>, Go](Int second, Int home, Array<(Enrolled,
 
 // Joining
 
-anInvitedDeviceGetsAnAddressAndALink[Test, Go]() {
-  (own, kem) = MlKem.oneTime()
+anInvitedDeviceGetsAnAddressAndALink[Test]() {
   with TestEdge.on(TestEdge.joinedBy([]))
+  (own, kem) = MlKem.oneTime()
   said = secretsOf(20, "Ada's phone", invited(""))
   (shared, request) = sealed(Wire.EnrolSecrets(...said, kemPublicKey = kem))
   told = TestEdge.calls(0, abroad, 2, Wire.enrolmentEnrol.path, request)
@@ -117,7 +122,7 @@ anInvitedDeviceGetsAnAddressAndALink[Test, Go]() {
   Test.assert(Some(device.base) == base && device.key == device.base)
 }
 
-anInvitationAdmitsOneDevice[Test, Go]() {
+anInvitationAdmitsOneDevice[Test]() {
   with TestEdge.on(TestEdge.joinedBy([]))
   by = invited("")
   Test.assert(TestEdge.isDone(enrol(0, 2, secretsOf(20, "ada", by)), 2))
@@ -127,7 +132,7 @@ anInvitationAdmitsOneDevice[Test, Go]() {
   )
 }
 
-everyRefusalToJoinReadsTheSame[Test, Go]() {
+everyRefusalToJoinReadsTheSame[Test]() {
   with TestEdge.on(TestEdge.joinedBy([TestEdge.device(10, "laptop")]))
   by = invited("")
   told = [
@@ -162,7 +167,7 @@ everyRefusalToJoinReadsTheSame[Test, Go]() {
   Test.assertEqual(first.repeat(7), told)
 }
 
-anAddressHasTenAttemptsInTenMinutes[Test, Go]() {
+anAddressHasTenAttemptsInTenMinutes[Test]() {
   attempt = (Int second) ->
     TestEdge.refusal(enrol(second, 1, secretsOf(20, "ada", Wire.Code(code = "wrong"))), 1)
   with TestEdge.on(TestEdge.joinedBy([]))
@@ -172,7 +177,7 @@ anAddressHasTenAttemptsInTenMinutes[Test, Go]() {
   Test.assertEqual(Some(PermissionDenied), attempt(600))
 }
 
-aLimitedDeviceLivesWhereItWasDeclared[Test, Go]() {
+aLimitedDeviceLivesWhereItWasDeclared[Test]() {
   with TestEdge.on(TestEdge.joinedBy([]))
   Test.assert(TestEdge.isDone(enrol(0, 2, secretsOf(20, "guest", invited("guest"))), 2))
   Test.assertEqual([TestKeys.ip(18)], State.get().enrolled.values().map((device) -> device.address))
@@ -381,17 +386,16 @@ Origin abroad =
   Network(from = Endpoint(ip = TestKeys.found(Ip.parse("198.51.100.7")), port = 40000), proof = "")
 
 /// An island whose only roster has exactly the devices that joined.
-Edge island[Go](Array<Enrolled> devices) {
+Edge island[Test, Go](Array<Enrolled> devices) {
   approving(devices, devices)
 }
 
 /// An edge where `joined` have joined, and the first roster has the members.
-Edge approving[Go](Array<Enrolled> members, Array<Enrolled> joined) {
+Edge approving[Test, Go](Array<Enrolled> members, Array<Enrolled> joined) {
   signed = TestEdge.signed(TestEdge.firstRoster(members), [TestEdge.laptop])
-  (_, edge) = runState(TestEdge.joinedBy(joined), () ->
-    TestEdge.homeAsks(0, 0, Wire.islandSign, message(signed))
-  )
-  edge
+  with TestEdge.on(TestEdge.joinedBy(joined))
+  _ = TestEdge.homeAsks(0, 0, Wire.islandSign, message(signed))
+  State.get()
 }
 
 Roster nextRoster[State<Edge>]() {
@@ -402,19 +406,19 @@ Wire.SignRequest message(SignedRoster signed) {
   Wire.SignRequest(roster = Some(RosterMessage.toWire(signed)))
 }
 
-Array<Told> invite[State<Edge>, Go](Int ticket, String slot) {
+Array<Told> invite[State<Edge>, Random](Int ticket, String slot) {
   request = Wire.InviteRequest(pin = False, address = "", slot)
   TestEdge.calls(0, OwnSocket, ticket, Wire.islandInvite.path, request)
 }
 
 /// An invitation from the edge's own command line, for the limited device when it names one.
-Wire.Invitation invited[State<Edge>, Go](String slot) {
+Wire.Invitation invited[State<Edge>, Random](String slot) {
   Wire.InviteResponse(code, ...) = TestKeys.found(TestEdge.answer(invite(1, slot), 1))
   Wire.Code(code)
 }
 
 /// What a joining device with this number says.
-Wire.EnrolSecrets secretsOf[Go](Int number, String name, Wire.Invitation invitation) {
+Wire.EnrolSecrets secretsOf[Random](Int number, String name, Wire.Invitation invitation) {
   (_, kem) = MlKem.oneTime()
   Wire.EnrolSecrets(
     invitation = Some(invitation),
@@ -425,14 +429,14 @@ Wire.EnrolSecrets secretsOf[Go](Int number, String name, Wire.Invitation invitat
 }
 
 /// Seals it to the edge's key: the secret that seals the answer too, and the request.
-(Key, Wire.EnrolRequest) sealed[State<Edge>, Go](Wire.EnrolSecrets secrets) {
+(Key, Wire.EnrolRequest) sealed[State<Edge>, Random](Wire.EnrolSecrets secrets) {
   made = State.get().settings.kem.publicOf().encapsulate()
   bytes = Protobuf.encode(secrets)
   seal = Sealed.seal([made.secret], EnrolRequest, Sealing.random(), bytes)
   (made.secret, Wire.EnrolRequest(edgeKemCiphertext = made.ciphertext, sealed = seal))
 }
 
-Array<Told> enrol[State<Edge>, Go](Int second, Int ticket, Wire.EnrolSecrets secrets) {
+Array<Told> enrol[State<Edge>, Random](Int second, Int ticket, Wire.EnrolSecrets secrets) {
   (_, request) = sealed(secrets)
   TestEdge.calls(second, abroad, ticket, Wire.enrolmentEnrol.path, request)
 }
@@ -445,7 +449,7 @@ Wire.Membership membershipIn(Bytes message) {
 }
 
 /// Agrees a next key for the device's link, `(number, key)`.
-(UInt64, Key) rotated[State<Edge>, Go](Enrolled device) {
+(UInt64, Key) rotated[State<Edge>, Random](Enrolled device) {
   (own, kem) = MlKem.oneTime()
   request = Wire.RotateRequest(kemPublicKey = kem)
   told = TestEdge.asks(0, device, 1, Wire.islandRotate, request)
@@ -454,7 +458,7 @@ Wire.Membership membershipIn(Bytes message) {
   (rotation, EdgeLink.rotated(device.base, secret))
 }
 
-Array<Told> confirms[State<Edge>, Go](Int second, Enrolled device, UInt64 rotation) {
+Array<Told> confirms[State<Edge>, Random](Int second, Enrolled device, UInt64 rotation) {
   TestEdge.asks(second, device, 2, Wire.islandConfirm, Wire.ConfirmRequest(rotation))
 }
 
@@ -463,7 +467,7 @@ Key keyOf[State<Edge>](Enrolled device) {
   TestKeys.found(State.get().enrolled.get(device.publicKey)).key
 }
 
-Array<Told> offers[State<Edge>, Go](Int second, Enrolled from, Int ticket, PublicKey to) {
+Array<Told> offers[State<Edge>, Random](Int second, Enrolled from, Int ticket, PublicKey to) {
   (_, kem) = MlKem.oneTime()
   request = Wire.PairRequest(
     peerKey = to,

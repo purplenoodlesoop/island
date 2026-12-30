@@ -8,11 +8,17 @@ import Island.PairMessage
 import Lib.Key (Key)
 import Lib.MlKem
 import Lib.X25519 (PublicKey)
+import Std.Random (Random)
 import Std.Time (Instant)
 
 /// The key that the peer agrees to, or why there is none. Home signs its answers, and the others
 /// prove theirs, so nobody on the way can put in one of its own.
-Result<String, Key> with[Go, Outside](Settings settings, PublicKey peer, Route route, Instant now) {
+Result<String, Key> with[Random, Outside](
+  Settings settings,
+  PublicKey peer,
+  Route route,
+  Instant now
+) {
   Settings(privateKey, publicKey, hub, ...) = settings
   (own, kem) = MlKem.oneTime()
   with try()

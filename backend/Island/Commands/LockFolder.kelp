@@ -9,12 +9,13 @@ import Lib.Bip39
 import Lib.Key
 import Std.Bytes (Bytes)
 import Std.File (FileError)
+import Std.Random (Random)
 
 /// What `island lock-keygen` is told.
 type Making(String folder as "out", String name, Bool isRecovery as "recovery")
 
 /// Makes a lock key. Of the recovery key, nothing is written that signs but its words.
-LockKey make[Go, Fail<Trouble>](Making making) {
+LockKey make[Random, Go, Fail<Trouble>](Making making) {
   Making(folder, name, isRecovery) = making
   isThere = (String file) -> Trouble.withFiles(() -> File.info("${folder}/${file}") != None)
   if ["ed25519.pub", "phrase"].any(isThere) {

@@ -24,6 +24,7 @@ import Lib.Protobuf
 import Lib.Rpc (Status)
 import Lib.WireGuard (PeerChange, PeerSetting)
 import Lib.X25519
+import Std.Random (Random)
 import Std.String
 
 aRosterMakesMembersAndTheNextOneRemovesThem[Test, Go, Async]() {
@@ -338,7 +339,10 @@ Person ada = TestHome.person(10, "Ada")
 Person bob = TestHome.person(11, "Bob")
 
 /// An offer that a member makes at that second, and what gives it the key in the answer.
-(Wire.HubPairRequest, Option<Key> fn(Wire.HubPairResponse)) offerOf[Go](Person member, Int second) {
+(Wire.HubPairRequest, Option<Key> fn(Wire.HubPairResponse)) offerOf[Random](
+  Person member,
+  Int second
+) {
   home = TestHome.settings.publicKey
   proofKey = TestKeys.found(Pair.proofKey(member.privateKey, home))
   (oneTime, kem) = MlKem.oneTime()
@@ -357,7 +361,7 @@ Person bob = TestHome.person(11, "Bob")
 }
 
 /// The same offer, as the edge relays it under a number.
-Wire.PairOffer relayed[Go](Person member, Int second, UInt64 number) {
+Wire.PairOffer relayed[Random](Person member, Int second, UInt64 number) {
   (request, _) = offerOf(member, second)
   made = TestKeys.found(request.offer)
   Wire.PairOffer(
@@ -381,13 +385,13 @@ Wire.WatchPeersResponse saying[State<Home>](Array<Wire.PairOffer> offers) {
 }
 
 /// What follows from a message of the edge's stream.
-Outcome heardFromTheEdge[State<Home>, Go, Async](Int second, Wire.WatchPeersResponse message) {
+Outcome heardFromTheEdge[State<Home>, Random, Async](Int second, Wire.WatchPeersResponse message) {
   opened = TestHome.happens(second, Turn(TheEdge.follow))
   (_, turns) = TestHome.done(opened, Others(...TestHome.others, spoken = [message]))
   TestHome.happens(second, TestKeys.found(turns.get(0)))
 }
 
-takeRoster[State<Home>, Go](Int second, SignedRoster roster) {
+takeRoster[State<Home>, Random](Int second, SignedRoster roster) {
   path = Wire.hubDeliver.path
   _ = TestHome.calls(second, TestHome.stranger, 9, path, TestHome.delivering(roster))
 }

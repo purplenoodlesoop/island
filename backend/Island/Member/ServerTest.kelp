@@ -3,7 +3,7 @@
 
 import Island.EdgeCall (EdgeAccess)
 import Island.Member.Asking (Access)
-import Island.Member.Beside (Secrets, Turn)
+import Island.Member.Beside (Turn)
 import Island.Member.Server
 import Island.Member.Step
 import Island.Member.TestIsland
@@ -13,11 +13,12 @@ import Island.TestWireGuard
 import Island.V1.Island as Wire
 import Lib.Ip (Endpoint, Ip)
 import Lib.Rpc (Address)
-import Lib.Rpc.Client (Destination, Security, Target)
+import Lib.Rpc.Client (CallStreams, Calls, Destination, Security, Target)
 import Lib.Rpc.Server as RpcServer (Listen, Route)
 import Lib.WireGuard (Change, Device, Peer, WireGuard)
 import Lib.X25519 (PublicKey)
 import Std.Log (Log)
+import Std.Random (Random)
 import Std.Task
 import Std.Time (Clock)
 
@@ -49,6 +50,7 @@ aPeerThatStartsAfreshKeepsTheEndpointItWasJustGiven[Test, Go, Async]() {
 // Runs the action beside device 10, whose WireGuard has these peers at the start. It comes onto the
 // network 192.168.7.0/24, and the system says a moment later that it woke.
 a running[Go, Async](Array<Peer> peers, a fn[Go, Async, State<Array<Peer>>]() action) {
+  with Random.run()
   local = TestKeys.found(Ip.parse("127.0.0.1"))
   listen = Plain(Endpoint(ip = local, port = 0))
   served = try(() -> RpcServer.serve(listen, RpcServer.usual, played, (address) ->
@@ -60,7 +62,7 @@ a running[Go, Async](Array<Peer> peers, a fn[Go, Async, State<Array<Peer>>]() ac
   }
 }
 
-a beside[Go, Async](
+a beside[Random, Go, Async](
   Array<Peer> peers,
   Ip local,
   Address address,
@@ -112,7 +114,10 @@ Peer peerAt[Async, State<Array<Peer>>](PublicKey publicKey, Bool fn(Endpoint) ho
   }
 }
 
-a pretending[Go, Async, State<Array<Peer>>, r](a fn[WireGuard, Secrets, Clock, Log, r]() action) {
+a pretending[Go, Async, State<Array<Peer>>, r](
+  a fn[WireGuard, Calls, CallStreams, Clock, Log, r]() action
+) {
+  with Client.run()
   Time.runClock(() -> match action() {
     WireGuard.read(_) -> Ok(Device(...TestIsland.wireGuard(10), peers = State.get())),
     WireGuard.change(_, changes) -> {
@@ -122,14 +127,13 @@ a pretending[Go, Async, State<Array<Peer>>, r](a fn[WireGuard, Secrets, Clock, L
       })
       Ok(())
     },
-    Secrets.secretFor(key) -> key.encapsulate(),
     Log.write(_, _, _) -> ()
   })
 }
 
 // Home, the edge and the neighbour. The neighbour is whichever of two devices leaves the offer to
 // device 10.
-Array<Route<[]>> played = [
+Array<Route<[Random, Go]>> played = [
   RpcServer.unary(Wire.enrolmentRejoin, (_, _) -> Wire.RejoinResponse),
   RpcServer.unary(Wire.hubPair, (_, request) ->
     Wire.HubPairResponse(answer = Some(answered(TestIsland.home, TestKeys.found(request.offer))))
@@ -155,7 +159,7 @@ Array<Route<[]>> played = [
   })
 ]
 
-Wire.PairResponse answered[Go](Int device, Wire.PairRequest request) {
+Wire.PairResponse answered[Random, Go](Int device, Wire.PairRequest request) {
   offer = PairMessage.fromRequest(TestIsland.keyOf(10), request)
   (response, _) = TestIsland.answerOf(device, offer)
   response

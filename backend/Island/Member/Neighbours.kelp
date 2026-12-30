@@ -10,7 +10,7 @@ import Island.Ladder (Trial)
 import Island.Links
 import Island.Listing (Listing)
 import Island.Member.Agreeing
-import Island.Member.Beside (Deciding, Jobs, Outside, Route, Secrets)
+import Island.Member.Beside (Deciding, Jobs, Outside, Route)
 import Island.Member.Node (Duty, Neighbour, Node)
 import Island.Member.PairKey (PairKey)
 import Island.Member.Rosters
@@ -171,7 +171,7 @@ Option<Answer> accept[Deciding](Offer offer, Instant now) {
   isOpen = node.neighbours.contains(offer.from) && !node.answered.contains(kem)
   match Pair.proofKey(node.settings.privateKey, offer.from) {
     Some(proofKey) if isOpen && offer.isAcceptable(proofKey, now) -> {
-      Encapsulated(secret, ciphertext) = Secrets.secretFor(offer.kem)
+      Encapsulated(secret, ciphertext) = offer.kem.encapsulate()
       expired = offer.issued.add(Pair.offerWindow)
       current = node.answered.filter((_, until) -> until >= now)
       State.update((before) -> Node(...before, answered = current.insert(kem, expired)))

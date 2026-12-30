@@ -1,5 +1,5 @@
 import Island.Interface (KeyedDevice)
-import Island.Member.Beside (Secrets, Turn)
+import Island.Member.Beside (Turn)
 import Island.Member.Program (Following, Pins, Serving)
 import Island.Member.Step
 import Island.Member.TestIsland
@@ -7,9 +7,11 @@ import Island.NetworkTest
 import Island.TestKeys
 import Island.Trouble (Trouble)
 import Lib.InterfaceName (InterfaceName)
+import Lib.Rpc.Client (Calls, CallStreams)
 import Lib.WireGuard (WireGuard)
 import Std.File
 import Std.Log (Log)
+import Std.Random (Random)
 import Std.Task
 import Std.Time (Clock)
 
@@ -67,15 +69,13 @@ KeyedDevice whenKeyed[WireGuard](InterfaceName interface) {
 }
 
 // A device whose networks never change.
-still[Go, Async, Log, Fail<Trouble>](fn[Async](Turn) give) {
+still[Async](fn[Async](Turn) give) {
   give(Step.networkIs([]))
   Task.sleep(Time.hours(1))
 }
 
 // Runs the program with a file that has the descriptor of `NetworkTest`.
-Result<Trouble, ()> withNetwork[Go, Async, r](
-  fn[Go, Async, WireGuard, Secrets, Clock, Log, Fail<Trouble>, r](String) program
-) {
+Result<Trouble, ()> withNetwork[Go, Async, r](fn[Program.Working, r](String) program) {
   outcome = try(() -> File.temporary((folder) -> {
     path = "${folder}/network"
     File.writeBytes(path, NetworkTest.encoded)
@@ -87,11 +87,12 @@ Result<Trouble, ()> withNetwork[Go, Async, r](
   }
 }
 
-a pretending[Go, Async, r](a fn[WireGuard, Secrets, Clock, Log, r]() action) {
+a pretending[Go, Async, r](a fn[WireGuard, Calls, CallStreams, Random, Clock, Log, r]() action) {
+  with Random.run()
+  with Client.run()
   Time.runClock(() -> match action() {
     WireGuard.read(_) -> Ok(TestIsland.wireGuard(10)),
     WireGuard.change(_, _) -> Ok(()),
-    Secrets.secretFor(key) -> key.encapsulate(),
     Log.write(_, _, _) -> ()
   })
 }

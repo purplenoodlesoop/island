@@ -12,6 +12,7 @@ import Lib.Ip (Ip)
 import Lib.X25519 (PublicKey)
 import Std.Int
 import Std.Json
+import Std.Random (Random)
 import Std.UInt16
 
 type Installing(
@@ -90,12 +91,12 @@ Unit unit = Unit(
   config = "/etc/island/coordinator.json"
 )
 
-run[Operator, Commands, Go, Fail<Trouble>](Installing installing) {
+run[Operator, Commands, Random, Go, Fail<Trouble>](Installing installing) {
   unit.install(Json.encode(installing.configuration()), installing.server.runtime)
 }
 
 /// The configuration that the options say, with what is missing asked of the operator.
-Written configuration[Operator, Go, Fail<Trouble>](Installing installing) {
+Written configuration[Operator, Random, Go, Fail<Trouble>](Installing installing) {
   server = installing.server
   secured = (String path) -> if installing.noTls { None } else { Some(path) }
   Written(

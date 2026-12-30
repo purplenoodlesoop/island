@@ -10,6 +10,7 @@ import Lib.X25519 (PublicKey)
 import Std.Bytes
 import Std.File
 import Std.Process
+import Std.Random (Random)
 import Std.String
 
 /// A program of island as a systemd unit of the same name, `/usr/local/bin/island-agent`.
@@ -150,7 +151,7 @@ a needed[Textual<a>, Operator, Fail<Trouble>](String option, Option<a> given) {
 }
 
 /// The public half of the WireGuard key in the file. The key is made when it is missing.
-PublicKey publicKeyOf[Go, Fail<Trouble>](String path) {
+PublicKey publicKeyOf[Random, Go, Fail<Trouble>](String path) {
   text = Trouble.withFiles(() -> {
     if File.info(path) == None {
       made = X25519.random().formatPrivate()

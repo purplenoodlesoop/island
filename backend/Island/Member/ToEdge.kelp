@@ -11,6 +11,7 @@ import Lib.Key (Key)
 import Lib.MlKem
 import Lib.Rpc (RpcError, Status)
 import Std.Log (Log)
+import Std.Random (Random)
 import Std.Time (Instant)
 
 /// Asks the edge to put the link back on its base key, and then opens the edge's stream, which comes
@@ -117,7 +118,7 @@ _goOn[Deciding]((Option<Request>, EdgeKeys) fn[Log](EdgeKeys) follow) {
 }
 
 // The number and the secret of a new key.
-Result<RpcError, (UInt64, Key)> _newKey[Go, Outside]() {
+Result<RpcError, (UInt64, Key)> _newKey[Random, Outside]() {
   (own, kem) = MlKem.oneTime()
   noKey = RpcError(status = DataLoss, message = "the edge's answer is no ciphertext")
   match Outside.rotate(Wire.RotateRequest(kemPublicKey = kem)) {

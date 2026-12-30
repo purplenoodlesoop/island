@@ -71,7 +71,7 @@ Wire.IslandHistoryResponse history[State<Edge>](
 }
 
 /// Keeps a roster that is older than every one held here, from home's own history.
-Wire.KeepResponse keep[State<Edge>, Callers, Log, Fail<RpcError>](Wire.KeepRequest request) {
+Wire.KeepResponse keep[State<Edge>, Fail<RpcError>](Wire.KeepRequest request) {
   signed = _signedIn(request.roster)
   version = signed.roster.version
   match State.get().rosters.first() {
@@ -147,7 +147,7 @@ Wire.RevokeResponse revoke[State<Edge>, Callers, Log, Fail<RpcError>](Wire.Revok
 }
 
 /// Keeps a lock key for the trusted devices to see: one for each device, and one recovery key.
-Wire.OfferLockKeyResponse offerLockKey[State<Edge>, Callers, Log, Fail<RpcError>](
+Wire.OfferLockKeyResponse offerLockKey[State<Edge>, Log, Fail<RpcError>](
   Call<Identity> call,
   Wire.OfferLockKeyRequest request
 ) {

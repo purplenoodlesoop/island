@@ -8,12 +8,13 @@ import Lib.Key
 import Lib.MlDsa
 import Std.Bytes (Bytes)
 import Std.File (FileError)
+import Std.Random (Random)
 
 /// It has no `Show`.
 opaque type SigningKey(Ed25519.PrivateKey ed25519, MlDsa.PrivateKey mlDsa)
 
 /// Reads the key in the folder, and makes one there when there is none and none is pinned.
-SigningKey load[Go, Fail<Trouble>](String folder, Bool isPinned) {
+SigningKey load[Random, Go, Fail<Trouble>](String folder, Bool isPinned) {
   (edFile, dsaFile) = ("${folder}/ed25519.key", "${folder}/ml-dsa.key")
   isThere = Trouble.withFiles(() -> File.info(dsaFile)) != None
   if !isThere && isPinned {
@@ -36,7 +37,7 @@ HomeSignature sign[Go](SigningKey key, Bytes message) {
 }
 
 // `ml-dsa.key` comes last: when it is there, all of them are.
-_make[Go, Fail<FileError>](String folder) {
+_make[Random, Go, Fail<FileError>](String folder) {
   ed25519 = Ed25519.fromSeed(Key.random())
   (mlDsa, mlDsaPublic) = MlDsa.random()
   File.createPrivateFolder(folder)

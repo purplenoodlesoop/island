@@ -17,9 +17,10 @@ import Lib.Ip (Ip)
 import Lib.Protobuf (Message)
 import Lib.Qr
 import Lib.Rpc (Address, Unary)
-import Lib.Rpc.Client (Destination, Security, Target)
+import Lib.Rpc.Client (Calls, Destination, Security, Target)
 import Lib.X25519 (PublicKey)
 import Std.File
+import Std.Random (Random)
 import Std.String
 import Std.Task
 import Std.Time (Duration)
@@ -143,7 +144,7 @@ Command<Request> commandLine = Flags.group(
 )
 
 /// Opens an invitation, and shows it as text and as a QR code.
-invite[Operator, Go, Async, Fail<Trouble>](Inviting inviting) {
+invite[Operator, Calls, Go, Async, Fail<Trouble>](Inviting inviting) {
   request = Wire.InviteRequest(
     pin = inviting.hasPin,
     address = inviting.address.map(Ip.format).getOr(""),
@@ -158,14 +159,14 @@ invite[Operator, Go, Async, Fail<Trouble>](Inviting inviting) {
   }
 }
 
-revoke[Go, Async, Fail<Trouble>](Revoking revoking) {
+revoke[Calls, Go, Async, Fail<Trouble>](Revoking revoking) {
   request = Wire.RevokeRequest(publicKey = revoking.publicKey)
   _ = _ask(revoking.socket, Wire.islandRevoke, request)
 }
 
 /// Says a line for each lock key, for a script: the name, the fingerprint and both halves, with tabs
 /// between them.
-showLocks[Operator, Go, Async, Fail<Trouble>](Listing listing) {
+showLocks[Operator, Calls, Go, Async, Fail<Trouble>](Listing listing) {
   members = _ask(listing.socket, Wire.islandMembers, Wire.MembersRequest)
   members.offeredLockKeys
     .map(LockKey.fromWire)
@@ -176,7 +177,7 @@ showLocks[Operator, Go, Async, Fail<Trouble>](Listing listing) {
     })
 }
 
-offerRecovery[Operator, Go, Async, Fail<Trouble>](Offering offering) {
+offerRecovery[Operator, Calls, Go, Async, Fail<Trouble>](Offering offering) {
   key = LockFolder.read(offering.folder, Recovery)
   request = Wire.OfferLockKeyRequest(key = Some(key.toWire()))
   _ = _ask(offering.socket, Wire.islandOfferLockKey, request)
@@ -184,7 +185,7 @@ offerRecovery[Operator, Go, Async, Fail<Trouble>](Offering offering) {
 }
 
 /// Makes the key that enrolment is sealed to, unless it is there, and says its public half.
-kemKeygen[Operator, Go, Fail<Trouble>](Folder kem) {
+kemKeygen[Operator, Random, Go, Fail<Trouble>](Folder kem) {
   key = Trouble.saying(Config.errorMessage, () -> Config.kemKey(kem.folder))
   Operator.say(Base64.encode(key.publicOf().toBytes()))
 }
@@ -202,7 +203,7 @@ Duration patience = Time.seconds(5)
 
 // The answer of the coordinator that runs. The question is asked only once, since an invitation that
 // was opened must not be opened again.
-a _ask[Go, Async, Fail<Trouble>, Message<q>, Message<a>](
+a _ask[Calls, Go, Async, Fail<Trouble>, Message<q>, Message<a>](
   String socket,
   Unary<q, a> method,
   q request

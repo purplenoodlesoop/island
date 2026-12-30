@@ -7,17 +7,20 @@ import Lib.Key (Key)
 import Lib.MlKem
 import Lib.X25519 (PrivateKey)
 import Std.Bytes (Bytes)
+import Std.Random (Random)
 import Std.Test
 import Std.Time (Instant)
 
-aProofCoversTheKeysTheKemAndTheTimeInThatOrder[Test, Go]() {
+aProofCoversTheKeysTheKemAndTheTimeInThatOrder[Test]() {
+  with Random.runSeeded(1)
   offer = aliceOffers()
   Offer(from, to, kem, ...) = offer
   parts = [Statement.key(from), Statement.key(to), kem.toBytes(), Statement.time(now)]
   Test.assertEqual(proofKey().authenticate(Statement.about("pair offer", parts)), offer.proof)
 }
 
-bothEndsArriveAtOneKey[Test, Go]() {
+bothEndsArriveAtOneKey[Test]() {
+  with Random.runSeeded(1)
   (own, kem) = MlKem.oneTime()
   offer = Pair.offer(proofKey(), alice.publicOf(), bob.publicOf(), kem, now)
   made = offer.kem.encapsulate()
@@ -26,7 +29,8 @@ bothEndsArriveAtOneKey[Test, Go]() {
   Test.assertEqual(Some(made.secret), own.open(answer.ciphertext))
 }
 
-anOfferIsNothingWithoutItsSendersKey[Test, Go]() {
+anOfferIsNothingWithoutItsSendersKey[Test]() {
+  with Random.runSeeded(1)
   offer = aliceOffers()
   Test.assert(offer.isAcceptable(proofKey(), now))
   Test.assert(!offer.isAcceptable(TestKeys.sharedKey(9), now))
@@ -35,7 +39,8 @@ anOfferIsNothingWithoutItsSendersKey[Test, Go]() {
   Test.assert(!Offer(...offer, kem = another).isAcceptable(proofKey(), now))
 }
 
-anOfferIsGoodForHalfAMinute[Test, Go]() {
+anOfferIsGoodForHalfAMinute[Test]() {
+  with Random.runSeeded(1)
   offer = aliceOffers()
   accepted = [-31, -30, 30, 31].filter((seconds) ->
     offer.isAcceptable(proofKey(), now.add(Time.seconds(seconds)))
@@ -43,7 +48,8 @@ anOfferIsGoodForHalfAMinute[Test, Go]() {
   Test.assertEqual([-30, 30], accepted)
 }
 
-anAnswerBelongsToItsOffer[Test, Go]() {
+anAnswerBelongsToItsOffer[Test]() {
+  with Random.runSeeded(1)
   answer = aliceOffers().answer(proofKey(), Bytes.fromString("ciphertext"))
   Test.assert(!answer.isAnswer(aliceOffers(), proofKey()))
   altered = Answer(...answer, ciphertext = Bytes.fromString("another"))
@@ -63,7 +69,7 @@ Key proofKey() {
 
 Instant now = Time.fromUnix(1795700000)
 
-Offer aliceOffers[Go]() {
+Offer aliceOffers[Random]() {
   (_, kem) = MlKem.oneTime()
   Pair.offer(proofKey(), alice.publicOf(), bob.publicOf(), kem, now)
 }

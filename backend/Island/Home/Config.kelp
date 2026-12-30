@@ -18,6 +18,7 @@ import Lib.X25519 (PrivateKey)
 import Std.File
 import Std.Json
 import Std.Map (Map)
+import Std.Random (Random)
 import Std.Set
 import Std.Time
 
@@ -76,7 +77,7 @@ type Written(
 type WrittenDrain(String url, String keys, String members)
 
 /// Reads the file and the keys. The key of the directory is made at the first start.
-Config load[Go, Fail<Trouble>](String path) {
+Config load[Random, Go, Fail<Trouble>](String path) {
   text = Trouble.withFiles(() -> File.read(path))
   Written written = Trouble.saying(Json.errorMessage, () -> Json.decode(text))
   isPinned = !written.directoryKey.getOr("").isEmpty()

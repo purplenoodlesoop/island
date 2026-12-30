@@ -5,19 +5,23 @@ import Island.TestKeys
 import Island.V1.Island as Wire
 import Lib.MlKem
 import Std.Bytes
+import Std.Random (Random)
 import Std.Time
 
-anOfferArrivesAsItWasMade[Test, Go]() {
+anOfferArrivesAsItWasMade[Test]() {
+  with Random.runSeeded(1)
   offer = made()
   Test.assert(PairMessage.fromRequest(offer.from, PairMessage.toRequest(offer)) == offer)
 }
 
-anOfferArrivesThroughTheEdge[Test, Go]() {
+anOfferArrivesThroughTheEdge[Test]() {
+  with Random.runSeeded(1)
   offer = made()
   Test.assert(PairMessage.relayedTo(offer.to, relayed(offer)) == Some(offer))
 }
 
-anOfferWithoutAKeyIsNone[Test, Go]() {
+anOfferWithoutAKeyIsNone[Test]() {
+  with Random.runSeeded(1)
   offer = made()
   short = Wire.PairOffer(...relayed(offer), kemPublicKey = Bytes.fromArray([1]))
   Test.assert(PairMessage.relayedTo(offer.to, short) == None)
@@ -42,7 +46,7 @@ Wire.PairOffer relayed(Offer offer) {
   )
 }
 
-Offer made[Go]() {
+Offer made[Random]() {
   (_, kem) = MlKem.oneTime()
   Pair.offer(
     TestKeys.sharedKey(1),

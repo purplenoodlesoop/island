@@ -5,7 +5,7 @@
 /// confirms: `sign` asks for that, and `signConfirmed` is what follows it. A recovery phrase is an
 /// authority of its own, so what it stands for signs at once.
 
-import Island.Desktop.Helper (Callers, Delivery, Files, Helper, Secrets, Ticket, User)
+import Island.Desktop.Helper (Callers, Delivery, Files, Helper, Signatures, Ticket, User)
 import Island.Desktop.Message (Binary)
 import Island.Desktop.Problem (Problem)
 import Island.Desktop.Reply (Halves, Reply)
@@ -16,6 +16,7 @@ import Lib.MlDsa
 import Lib.MlKem
 import Lib.X25519 (PrivateKey)
 import Std.Bytes (Bytes)
+import Std.Random (Random)
 import Std.Time (Duration, Instant)
 
 /// How long a key for one exchange waits for its answer.
@@ -24,8 +25,8 @@ Duration exchangeWaits = Time.minutes(2)
 // ---------------------------------------------------------------------------
 // Tunnels
 
-Reply newPair[Secrets]() {
-  key = Secrets.tunnelKey()
+Reply newPair[Random]() {
+  key = X25519.random()
   Reply.KeyPair(private = key.formatPrivate().expose(), public = key.publicOf().format())
 }
 
@@ -48,8 +49,8 @@ Reply agree(Secret<String> private, String peer) {
 }
 
 /// A key for one exchange. The user gets its number, and nobody else can use that.
-Reply newExchange[State<Helper>, Secrets](User user, Instant now) {
-  (key, public) = Secrets.exchangeKey()
+Reply newExchange[State<Helper>, Random](User user, Instant now) {
+  (key, public) = MlKem.oneTime()
   handle = State.modify((helper) -> {
     waiting = helper.exchanges.filter((_, (_, made)) -> now < made.add(exchangeWaits))
     exchanges = waiting.insert((user, helper.nextExchange), (key, now))
@@ -59,11 +60,11 @@ Reply newExchange[State<Helper>, Secrets](User user, Instant now) {
   Reply.KemKeyPair(handle, public = Binary(public.toBytes()))
 }
 
-Reply answerExchange[Secrets](Binary public) {
+Reply answerExchange[Random](Binary public) {
   Binary(bytes) = public
   match MlKem.parse(bytes) {
     Some(key) -> {
-      made = Secrets.secretFor(key)
+      made = key.encapsulate()
       Reply.Sealed(ciphertext = Binary(made.ciphertext), secret = _shown(made.secret))
     },
     None -> _refusal(Problem.Kem, "not a 1184-byte ML-KEM-768 encapsulation key")
@@ -99,9 +100,9 @@ Reply lockKey[Files](User user) {
 }
 
 /// The user's lock key, made now when there is none.
-Reply makeLockKey[Files, Secrets](User user) {
+Reply makeLockKey[Files, Random](User user) {
   match _stored(user) {
-    Ok(None) -> match Files.write(_lockFile(user), Secrets.seeds()) {
+    Ok(None) -> match Files.write(_lockFile(user), secret(Random.bytes(64))) {
       Ok(()) -> lockKey(user),
       Err(error) ->
         _refusal(Problem.Lock, "the lock key could not be kept: ${error.errorMessage()}")
@@ -128,7 +129,7 @@ Option<Reply> sign[Files, Callers](User user, Ticket ticket, Binary message, Str
 }
 
 /// Signs what the user was asked about, if they said yes.
-Reply signConfirmed[Files, Secrets](User user, Bytes message, Result<String, ()> confirmed) {
+Reply signConfirmed[Files, Signatures](User user, Bytes message, Result<String, ()> confirmed) {
   match (confirmed, _stored(user)) {
     (Err(why), _) -> _refusal(Problem.Cancelled, why),
     (Ok(()), Err(refusal)) -> refusal,
@@ -144,7 +145,7 @@ Reply lockKeyOf(Secret<Binary> seeds) {
   }
 }
 
-Reply signWith[Secrets](Secret<Binary> seeds, Binary message) {
+Reply signWith[Signatures](Secret<Binary> seeds, Binary message) {
   Binary(bytes) = message
   match _fromSeeds(_bytes(seeds)) {
     Some((signing, _)) -> _signed(signing, bytes),
@@ -164,8 +165,15 @@ Reply verify(Halves public, Binary message, Halves signature) {
   })
 }
 
-Reply _signed[Secrets](SigningKey key, Bytes message) {
-  signature = Secrets.sign(key, message)
+/// Handles `Signatures` for real.
+a signing[Go, r](a fn[Signatures, r]() action) {
+  match action() {
+    Signatures.sign(key, message) -> key.sign(message)
+  }
+}
+
+Reply _signed[Signatures](SigningKey key, Bytes message) {
+  signature = Signatures.sign(key, message)
   Reply.Signature(ed25519 = Binary(signature.ed25519), mlDsa = Binary(signature.mlDsa))
 }
 

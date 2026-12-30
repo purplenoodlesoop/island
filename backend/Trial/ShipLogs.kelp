@@ -11,14 +11,17 @@ import Island.V1.Island as Wire
 import Lib.MlKem (Encapsulated)
 import Lib.Protobuf
 import Lib.Rpc (Address, RpcError)
-import Lib.Rpc.Client (Destination, Options, Security, Target)
+import Lib.Rpc.Client (Calls, Destination, Options, Security, Target)
 import Lib.Sealing
 import Lib.X25519 (PrivateKey)
 import Std.File
 import Std.Process
+import Std.Random (Random)
 import Std.Time
 
 main[Go, Async]() {
+  with Random.run()
+  with Client.run()
   Trouble.runProgram(() -> match Process.arguments() {
     [home, keyFile, ...lines] -> {
       text = Trouble.withFiles(() -> File.read(keyFile))
@@ -29,7 +32,7 @@ main[Go, Async]() {
   })
 }
 
-_ship[Go, Async, Fail<RpcError>](String home, PrivateKey key, Array<String> lines) {
+_ship[Calls, Random, Async, Fail<RpcError>](String home, PrivateKey key, Array<String> lines) {
   request = Wire.HubDirectoryRequest(candidates = [], start = Empty.empty())
   answer = _at(Host(host = home, port = 740)).connect((connection) ->
     connection.call(Wire.hubDirectory, request, _briefly)

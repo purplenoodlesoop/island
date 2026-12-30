@@ -17,7 +17,7 @@ import Island.V1.Island as Wire
 import Lib.Bip39 (PhraseError)
 import Lib.Flags (Detail, FromFlag)
 import Lib.Rpc (Address, RpcError)
-import Lib.Rpc.Client (Destination, Security, Target)
+import Lib.Rpc.Client (Calls, Destination, Security, Target)
 import Std.Bytes (Bytes)
 import Std.File
 import Std.String
@@ -118,7 +118,7 @@ String refusalMessage(Refusal refusal) {
 }
 
 /// Handles `Rosters` with calls to home.
-a callingHome[Go, Async, r](Pinned home, a fn[Rosters, r]() action) {
+a callingHome[Calls, Async, r](Pinned home, a fn[Rosters, r]() action) {
   target =
     Target(to = At(Host(host = "${home.hubAddress}", port = home.hubPort)), security = Plaintext)
   match action() {
@@ -137,7 +137,7 @@ Array<Signature> _signatures[Operator, Go, Fail<Trouble>](Bytes roster, Signers 
   keys.map((key) -> key.sign(Approval.signedBytes(roster)))
 }
 
-SigningKey _recoveryKey[Operator, Go, Fail<Trouble>]() {
+SigningKey _recoveryKey[Operator, Fail<Trouble>]() {
   typed = Operator.askSecret("type the 24 words of the recovery phrase: ").orFail(
     Trouble(words = "no recovery phrase was typed")
   )

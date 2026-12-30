@@ -25,13 +25,14 @@ import Lib.Key (Key)
 import Lib.MlKem (Encapsulated, OneTimeKey, PublicKey)
 import Lib.Protobuf (Message, ProtobufError)
 import Lib.Rpc (Address, RpcError, Status, Unary)
-import Lib.Rpc.Client (Security, Target)
+import Lib.Rpc.Client (Calls, Security, Target)
 import Lib.Sealing
 import Lib.X25519
 import Std.Bytes (Bytes)
 import Std.File
 import Std.Int
 import Std.Json
+import Std.Random (Random)
 
 /// What `island join` is told. How the machine knows the edge, `wayOf` says.
 type Joining(
@@ -124,7 +125,7 @@ effect Enrolment {
   )
 }
 
-Membership<Peer> join[Enrolment, Go, Fail<Trouble>](Joining joining) {
+Membership<Peer> join[Enrolment, Random, Go, Fail<Trouble>](Joining joining) {
   match Trouble.saying((reason) -> reason, () -> joining.wayOf()) {
     Told(edge, kem, attempt) -> joining._enrol(edge, Plaintext, kem, attempt),
     Known(networkFile, attempt) -> {
@@ -147,7 +148,7 @@ Secret<String> format(Membership<Peer> membership) {
 }
 
 /// Handles `Enrolment` with real calls.
-a run[Go, Async, r](a fn[Enrolment, r]() action) {
+a run[Calls, Async, r](a fn[Enrolment, r]() action) {
   match action() {
     Enrolment.network(edge, security, request) ->
       try(() -> _call(edge, security, Wire.enrolmentNetwork, request)),
@@ -178,7 +179,7 @@ Network _networkIn[Fail<Trouble>](Bytes bytes) {
   Trouble.saying(Network.errorMessage, () -> Network.decode(bytes))
 }
 
-Membership<Peer> _enrolIn[Enrolment, Go, Fail<Trouble>](
+Membership<Peer> _enrolIn[Enrolment, Random, Fail<Trouble>](
   Joining joining,
   Network network,
   Attempt attempt
@@ -189,7 +190,7 @@ Membership<Peer> _enrolIn[Enrolment, Go, Fail<Trouble>](
   joining._enrol(enrolment, security, key, attempt)
 }
 
-Membership<Peer> _enrol[Enrolment, Go, Fail<Trouble>](
+Membership<Peer> _enrol[Enrolment, Random, Fail<Trouble>](
   Joining joining,
   Destination edge,
   Security security,
@@ -216,7 +217,7 @@ Membership<Peer> _enrol[Enrolment, Go, Fail<Trouble>](
 }
 
 // Home's key is a random one until this machine and home have paired.
-Option<Membership<Peer>> _membership[Go](OneTimeKey own, Key shared, Wire.EnrolResponse reply) {
+Option<Membership<Peer>> _membership[Random](OneTimeKey own, Key shared, Wire.EnrolResponse reply) {
   opened = Sealed.open([shared], EnrolReply, reply.sealed).flatMap(_decoded)
   opened.flatMap((Wire.Membership wire) -> {
     secret = own.open(wire.kemCiphertext)
@@ -268,7 +269,7 @@ _WrittenPeer _written(Peer peer) {
   )
 }
 
-a _call[Go, Async, Fail<RpcError>, Message<q>, Message<a>](
+a _call[Calls, Async, Fail<RpcError>, Message<q>, Message<a>](
   Destination edge,
   Security security,
   Unary<q, a> method,

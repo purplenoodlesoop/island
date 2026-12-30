@@ -422,10 +422,11 @@ real rules.
 link to the edge, and its link to home is its operator's.
 
 **Effects of their own:** `Callers` (what a caller is told), `Jobs` (work that begins
-beside), `Outside` (everybody whom a program asks), `Secrets` (what is drawn at random
-or takes a key), `Deployment` (the operator's file), `System` and `Files` (the desktop
-helper's network and disk). `WireGuard`, `Sqlite`, `Http`, `Commands`, `Clock`, `Random`
-and `Log` are the library's.
+beside), `Outside` (everybody whom a program asks), `Signatures` (what takes a key of the
+program's own), `Deployment` (the operator's file), `System` and `Files` (the desktop
+helper's network and disk). `WireGuard`, `Sqlite`, `Http`, `Calls`, `CallStreams`, `Commands`,
+`Clock`, `Random` and `Log` are the library's. Every key, nonce and code comes from `Random`,
+which each program handles once, in `main`, with the system's secure source.
 
 ## The chains of events
 

@@ -1,7 +1,8 @@
 /// `island follow` and `island machine` on Linux, whose kernel says which addresses the machine holds.
 
+import Island.Commands.Program as Commands (Around)
 import Island.Journal
-import Island.Member.Beside (Secrets, Turn)
+import Island.Member.Beside (Turn)
 import Island.Member.Program (Following, Serving)
 import Island.Member.Server (Source)
 import Island.Member.Step
@@ -19,12 +20,12 @@ import Std.Time (Clock, Duration)
 Duration settling = Time.milliseconds(300)
 
 /// Follows home until the program is told to stop.
-follow[Go, Async, Fail<Trouble>](Following options) {
+follow[Around](Following options) {
   _really(() -> options.follow(Keyed.whenKeyed, _sources(options.interface)))
 }
 
 /// Takes part in direct links until the program is told to stop.
-machine[Go, Async, Fail<Trouble>](Serving options) {
+machine[Around](Serving options) {
   _really(() -> options.machine(Keyed.whenKeyed, _sources(options.interface)))
 }
 
@@ -54,11 +55,8 @@ Array<Ip> _held(Array<Interface> interfaces) {
     ))
 }
 
-a _really[Go, Async, r](a fn[WireGuard, Secrets, Clock, Log, r]() action) {
+a _really[Go, Async, r](a fn[WireGuard, Clock, Log, r]() action) {
   with Journal.run()
   with Time.runClock()
-  with WireGuard.run()
-  match action() {
-    Secrets.secretFor(key) -> key.encapsulate()
-  }
+  WireGuard.run(action)
 }

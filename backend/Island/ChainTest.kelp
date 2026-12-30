@@ -26,7 +26,7 @@ aStrangersRosterIsRefused[Test, Go]() {
   }
 }
 
-aTrustFileSaysWhereTheChainStarts[Test, Go]() {
+aTrustFileSaysWhereTheChainStarts[Test]() {
   text = """
     {"lockKeys": [{"name": "phone", "ed25519": "${ed25519}", "mlDsa": "${mlDsa}"}],
      "recoveryKey": null, "minRosterVersion": 0, "rosterDigest": null,

@@ -9,7 +9,7 @@ void main() {
   FlutterForegroundTask.init(
     androidNotificationOptions: AndroidNotificationOptions(
       channelId: "island",
-      channelName: appName,
+      channelName: "$appName on",
     ),
     iosNotificationOptions: const IOSNotificationOptions(),
     foregroundTaskOptions: ForegroundTaskOptions(

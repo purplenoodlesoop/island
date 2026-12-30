@@ -20,7 +20,7 @@ const onWatch: readonly Attempt[] = [
   {
     trick: "read",
     tries: "It holds one of your letters up to the light.",
-    fails: "The two ends agreed the key. It never had it.",
+    fails: "The two ends agreed the key, which it never had.",
   },
   {
     trick: "point",
@@ -35,7 +35,7 @@ const onWatch: readonly Attempt[] = [
   {
     trick: "hold",
     tries: "It hides the news that you threw a device out.",
-    fails: "You told home yourself. That device is gone.",
+    fails: "You told home yourself, so that device is gone.",
   },
   {
     trick: "cut",

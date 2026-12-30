@@ -12,21 +12,21 @@ const cast = [
     also: "the hub",
     sprite: mark,
     scale: 6,
-    text: "A Linux machine at your home, behind an ordinary router. Your devices meet there, and it knows their names. It decides nothing alone: who belongs is signed by devices you trust.",
+    text: "A Linux machine at home, behind an ordinary router. Your devices meet there, and it knows their names. It decides nothing alone: who belongs is signed by devices you trust.",
   },
   {
     name: "The boats",
     also: "your devices",
     sprite: laptop,
     scale: 6,
-    text: "Phones, laptops and servers. Two of them that can reach each other talk directly. Each link of a device gets a fresh post-quantum key every two minutes.",
+    text: "Phones, laptops and servers. Any two that can reach each other talk directly, and each link of a device gets a fresh post-quantum key every two minutes.",
   },
   {
     name: "The lighthouse",
     also: "the edge",
     sprite: lighthouse,
     scale: 3,
-    text: "A rented machine with a fixed address. It tells boats where home is, so that your home address is published nowhere. It is useful, and treated as hostile from the first day.",
+    text: "A rented machine with a fixed address. It tells boats where home is so your home address is never published. It is useful, and treated as hostile from the first day.",
   },
 ] as const;
 
@@ -46,13 +46,11 @@ const tricks = [
   },
   {
     tries: "hand a new device a different island",
-    fails:
-      "The invitation carries the digest of the real one, straight from the device that invites.",
+    fails: "The invitation carries the digest of the real one, straight from the inviting device.",
   },
   {
     tries: "reach into a device",
-    fails:
-      "The tunnel drops everything that comes from it, but for answers from the one port it serves.",
+    fails: "The tunnel drops everything from it except answers from the one port it serves.",
   },
   {
     tries: "keep a link down",
@@ -62,7 +60,7 @@ const tricks = [
 
 const admitted = [
   "stop letting new devices join, and hold back what it relays",
-  "keep home’s new address to itself after your provider changed it, and those away from home wait",
+  "keep home’s new address to itself after your provider changes it, so those away from home wait",
   "see when two devices renew a key, though never the key",
   "while home is dark, refuse to carry, or see who talks through it, when and how much",
 ] as const;
@@ -88,7 +86,7 @@ const routes = [
 const locks = [
   {
     name: "Links",
-    text: "WireGuard, with a pre-shared key from ML-KEM-768 mixed in, and replaced every two minutes on the links of your devices. What somebody records today stays shut for a quantum computer later.",
+    text: "WireGuard, with a pre-shared key from ML-KEM-768 mixed in and replaced every two minutes on your devices’ links. What somebody records today stays shut against a quantum computer later.",
   },
   {
     name: "Signatures",

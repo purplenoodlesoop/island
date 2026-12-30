@@ -406,7 +406,8 @@ let
         # pairing that follows, which can take alpha direct again within half a second.
         beta.wait_until_succeeds(f"journalctl -u island-follow --since @{since} | grep -qF 'the hub lists {alpha_key} as started again: through the hub until it answers'", timeout=30)
         alpha.wait_until_succeeds(f"ping -c1 -W1 {beta_address}", timeout=20)
-        beta.succeed(f"ping -c1 -W2 {alpha_address}")
+        # They may take each other direct in this very moment, one a little before the other, which can cost a packet.
+        beta.succeed(f"ping -c3 -W2 {alpha_address}")
         direct(alpha, beta_key, beta_address, "192.168.7.22", within=120)
         direct(beta, alpha_key, alpha_address, "192.168.7.21", within=60)
         alpha.succeed(f"ping -c3 -W2 {beta_address}")

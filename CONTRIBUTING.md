@@ -45,3 +45,5 @@ its own (`job`), and `nix run .#generate` writes the workflow.
 
 By contributing you agree that your work is released under the
 [MIT License](LICENSE).
+
+A machine test whose derivation has passed is not repeated, except for a tag.

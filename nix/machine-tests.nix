@@ -9,22 +9,26 @@
   ...
 }:
 let
-  # Jobs of CI that take about as long as each other, with two tests at a time. A test that is in none has one of its own.
+  # Jobs of CI that take about as long as each other. A test that is in none has one of its own.
   jobs = {
     machines-1 = [
-      "island-ssh"
+      "island"
       "island-standby"
     ];
     machines-2 = [
       "island-lan-dialled"
       "island-lan-direct"
+    ];
+    machines-3 = [
       "island-lan-machine"
       "island-nat-direct"
     ];
-    machines-3 = [
-      "island"
-      "island-bundle"
+    machines-4 = [
       "island-changes"
+      "island-ssh"
+    ];
+    machines-5 = [
+      "island-bundle"
       "island-drain"
       "island-tunneld"
     ];

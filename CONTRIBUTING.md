@@ -40,8 +40,10 @@ clock runs five times as fast where a test waits for WireGuard (`nix/fast-clock.
 Every night the workflow `Machines` runs them on the real clock
 (`.#installed.x86_64-linux.island-vm`); by hand also many times over.
 
-A run of the CI takes about three minutes. A new check that takes longer gets a job of
-its own (`job`), and `nix run .#generate` writes the workflow.
+What passed is not repeated, on whatever branch, until something that it is made of
+changes. A tag takes nobody's word: there every machine test runs again. A new check that
+takes long gets a job of its own (`job`), a machine test a place in
+`nix/machine-tests.nix`, and `nix run .#generate` writes the workflow.
 
 By contributing you agree that your work is released under the
 [MIT License](LICENSE).

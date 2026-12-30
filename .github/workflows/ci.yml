@@ -20,13 +20,13 @@ concurrency:
 
 jobs:
   check:
-    uses: purplenoodlesoop/core-flake/.github/workflows/check.yml@fb0fbb340100d82a91eb1cbb068255486a187a57
+    uses: purplenoodlesoop/core-flake/.github/workflows/check.yml@e84d14f6521edd56ba51a84c25dd064dd4f574a8
     with:
       parts: '["app","app-apk","checks","machines-1","machines-2","machines-3","machines-4","machines-5"]'
       minutes: 45
 
   bundles:
-    uses: purplenoodlesoop/core-flake/.github/workflows/elsewhere.yml@fb0fbb340100d82a91eb1cbb068255486a187a57
+    uses: purplenoodlesoop/core-flake/.github/workflows/elsewhere.yml@e84d14f6521edd56ba51a84c25dd064dd4f574a8
     with:
       name: bundles
       machine: ubuntu-24.04-arm
@@ -39,7 +39,7 @@ jobs:
     permissions:
       actions: read
       contents: write
-    uses: purplenoodlesoop/core-flake/.github/workflows/release.yml@fb0fbb340100d82a91eb1cbb068255486a187a57
+    uses: purplenoodlesoop/core-flake/.github/workflows/release.yml@e84d14f6521edd56ba51a84c25dd064dd4f574a8
     with:
       name: published
       systems: '["aarch64-darwin","aarch64-linux","x86_64-linux"]'

@@ -8,10 +8,33 @@
   inputs,
   ...
 }:
+let
+  # Jobs of CI that take about as long as each other. A test that is in none has one of its own.
+  jobs = {
+    machines-1 = [
+      "island-lan-direct"
+      "island-ssh"
+      "island-standby"
+    ];
+    machines-2 = [
+      "island-lan-dialled"
+      "island-lan-machine"
+      "island-nat-direct"
+    ];
+    machines-3 = [
+      "island"
+      "island-bundle"
+      "island-changes"
+      "island-drain"
+      "island-tunneld"
+    ];
+  };
+  jobOf = test: lib.findFirst (job: lib.elem test jobs.${job}) null (lib.attrNames jobs);
+in
 lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux (
   import ./tests.nix {
     inherit pkgs lib;
-    runTest = machine;
+    runTest = test: machine (test // { job = jobOf test.name; });
     clock = 5;
     packages = parts;
     programs = parts.island;

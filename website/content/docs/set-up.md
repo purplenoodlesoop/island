@@ -6,11 +6,12 @@ order: 2
 
 # Set it up
 
-You need a machine at home whose router forwards UDP port 51820 to it, and a
-machine with a public address. The examples use `10.20.0.0/24` for the island
-and `203.0.113.10` for the edge. Pick your own.
+You need a machine at home whose router forwards UDP port 51820 to it, and
+another with a public address. The examples use `10.20.0.0/24` for the island
+and `203.0.113.10` for the edge; replace them with your own.
 
-Both need a WireGuard key pair, and one pre-shared key for the link between them:
+Both machines need a WireGuard key pair, plus one pre-shared key for the link
+between them:
 
 ```sh
 wg genkey | tee private.key | wg pubkey
@@ -63,17 +64,18 @@ services.island.agent = {
 };
 ```
 
-The module runs the services. The WireGuard interface, `island` by default, and
-the link between home and the edge are declared by the host, as with any other
+The module runs the services, while the host declares the WireGuard interface
+(`island` by default) and the link between home and the edge, as with any other
 WireGuard setup. Secrets are always paths to files, never values.
 
-The edge serves devices that join on TCP port 7443, and WireGuard on UDP port 51820. Open both to the internet.
+The edge listens on TCP port 7443 for devices that join and on UDP port 51820
+for WireGuard, so open both to the internet.
 
 ## With any other Linux
 
-`nix build .#release` makes three single files, `island-agent`,
-`island-coordinator` and `island`. The machine that runs them needs nothing from
-Nix. Tagged releases have them for x86_64 and aarch64, with their SHA-256 sums.
+`nix build .#release` builds `island-agent`, `island-coordinator` and `island`
+as standalone binaries, so the machine that runs them needs nothing from Nix.
+Tagged releases include them for x86_64 and aarch64, with their SHA-256 sums.
 
 On the edge:
 
@@ -99,14 +101,14 @@ sudo ./island-agent install \
   --peer key=<edge public key>,allowed=10.20.0.3/32,endpoint=203.0.113.10:51820,psk=/etc/island/link.psk
 ```
 
-`install` writes the configuration and a hardened systemd unit, brings the
-interface up and starts the service. Private keys are made on the first run, in
-`/etc/island`. Whatever you leave out, it asks for.
+`install` prompts for anything you leave out, then writes the configuration and
+a hardened systemd unit, brings the interface up and starts the service. Private
+keys are generated in `/etc/island` on the first run.
 
 ## The network's description
 
-Devices need to know a few things about your island: its keys, its addresses and
-the edge's certificate. You write them into one file on the edge, in the form of
+Devices need to know your island's keys, its addresses and the edge's
+certificate. Write them into one file on the edge in the format of
 [`deployment.example.json`](https://github.com/purplenoodlesoop/island/blob/main/mobile/assets/deployment.example.json),
 and point the coordinator at it with `network` in the module or `--network` for
 `install`. The [README](https://github.com/purplenoodlesoop/island#building-the-apps)

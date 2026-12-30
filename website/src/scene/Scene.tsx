@@ -153,8 +153,8 @@ export const Scene = () => {
       <div class={s.words}>
         <h1 class={s.title}>Your machines, on an island of their own</h1>
         <p class={s.lead}>
-          A private network that you run yourself. A lighthouse helps your devices find home. It
-          can’t come ashore, and it can’t read what you ship.
+          A private network you run yourself, with a lighthouse that helps your devices find home.
+          The lighthouse can’t come ashore or read what you ship.
         </p>
       </div>
       <div class={s.deck}>

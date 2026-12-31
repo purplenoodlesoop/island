@@ -31,12 +31,26 @@ let
       meta.mainProgram = "island";
     };
 
+  # Kelp checks the Go imports of every source module together. The Linux
+  # firewall uses nftables, which has no Darwin implementation.
+  macSource = lib.fileset.toSource {
+    root = ../backend;
+    fileset = lib.fileset.difference ../backend (
+      lib.fileset.unions [
+        ../backend/Linux
+        ../backend/Coordinator.kelp
+        ../backend/HomeAgent.kelp
+        ../backend/Island.kelp
+      ]
+    );
+  };
+
   # The commands of a Mac, made on Linux.
   mac = "aarch64-darwin";
   forMac = inputs.core-flake.inputs.kelp.lib.project {
-    src = ../backend;
+    src = macSource;
     main.island = "IslandOnMac";
-    systems = [
+    systems = lib.unique [
       system
       mac
     ];
@@ -73,7 +87,7 @@ in
 
   inherit (parts.backend.programs) apps-tunnel apps-parts;
 
-  island = together parts.backend.programs;
+  island = together (if isDarwin then forMac.packages.${mac} else parts.backend.programs);
   default = parts.island;
 }
 // lib.optionalAttrs isLinux {

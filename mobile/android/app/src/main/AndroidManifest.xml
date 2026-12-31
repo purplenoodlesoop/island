@@ -46,8 +46,12 @@
         <meta-data
             android:name="molt.key"
             android:value="${updateKey}" />
+        <meta-data android:name="molt.listen" android:value="${moltListen}" />
     </application>
     <queries>
+        <intent>
+            <action android:name="org.purplenoodlesoop.molt.TOLD" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

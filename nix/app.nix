@@ -41,6 +41,7 @@ in
         id=${id}
         name=${name}
         updateKey=${key}
+        listen=${if push == "" then "" else "${push}/listen"}
       '';
     }
     // lib.optionalAttrs (deployment != null) { "assets/deployment.json" = /. + deployment; };

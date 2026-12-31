@@ -66,11 +66,14 @@ Set<StoreOverride> get updates => {
 /// For the service of the tunnel on Android, which hears of a release also when
 /// the app was not opened for days. Of the two one alone installs it.
 Set<StoreOverride> get updatesInService => {
+  updateSisters.overrideWith(Store.accum((_) => true)),
   _feed,
   updateFree.overrideWith(calm),
   way.overrideWith(wayInService),
   actionRunning.overrideWith(Store.accum((_) => false)),
 };
+
+void receiveUpdate() => installUnseen({_feed});
 
 StoreOverride get _feed => updateFeed.overrideWith(
   Store.accum(

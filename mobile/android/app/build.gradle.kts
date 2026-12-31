@@ -22,6 +22,7 @@ android {
     }
 
     defaultConfig {
+        manifestPlaceholders["moltListen"] = identity.getProperty("listen", "")
         applicationId = identity.getProperty("id", "org.purplenoodlesoop.island")
         manifestPlaceholders["appName"] = identity.getProperty("name", "island")
         manifestPlaceholders["updateKey"] = identity.getProperty("updateKey", "")
